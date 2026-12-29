@@ -1,0 +1,1081 @@
+Let's build this as a 3D Himalayan Survival Horror Game with cinematic graphics, realistic Himalayan environments, terrifying Yeti encounters, survival mechanics, and an immersive underground cave system.
+
+The game should feel like a combination of The Forest + Outlast + realistic Himalayan exploration, but with its own original identity and storyline.
+
+### Game concept: YETI – THE FORBIDDEN HIMALAYAS
+
+![SO EP:654 The Cannibal Giants: Part Two — Paranormal World Productions](https://images.openai.com/static-rsc-4/eBJmiilueskMKkVuVXY6bgL_IF42TZQ9sCJip3ADsxv1a7kqPdL7BrQXtgT4F9tLxT0UVjMUQe8QUB5WCD7-1D6WCvgCZRWe9K8T_sW09XIlvbxZMePX5VmGSn-gDdpdquctmw9K1pMFucf2qEvryZdx5hfXRCV1KM22KpTbUKI7Ut78_g7nDqJppoKmi_T2?purpose=fullsize)
+
+![We Played Life is Strange: Reunion, Chloe’s Return Already Has Me Hooked](https://images.openai.com/static-rsc-4/FfuVCWYqdVKXFKLfCMvYEtPR4FATic-KWhkl-qLig5InS7HHpdMwKWASVV0SNUieogdXngwmj1TK34TMj0gNbY5Kho5b8Eds1Kj6WaENHNaDyK4YC-pE-Dy4dFLo58uLnp0YoqY5DL1ZVLhqwVBfk2-32I4t9mj0c6jOMd4AKbJSzwRbqGS6lFy9cMEIRiYh?purpose=fullsize)
+
+![The Terror of the Himalayas A True Yeti Story | Horror](https://images.openai.com/static-rsc-4/Wx8FbSUFpv6oPbb4D0iryZTKK7kPZg7h6AQBjjGHh7zlaN_6mNQpGqooCg3PbsUWZ3d-NIQ7kl9ROoxXcfG9jHlNkhdV6xER3uGHoIOMqL2h7q8RgZKinogcij3sWRYAhqIi2dTJzGZ7uv1FmefZoOd5hvDHTH0WFdld4YQwd4SqtfLfFkuke-rz8UE-AoDj?purpose=fullsize)
+
+![Atmospheric Indie Adventure Game: WILL: Follow The Light](https://images.openai.com/static-rsc-4/JafrPAm12wL4fa96GcCjtdFTKkTn6seqKvYeU58cttyDV7Mm621sisBGoSbnm7D2oGtUaav1o-LIJDpkDM8naUAjaU_FY_8mqD_bJsJwAEouhwWWw2FcJH5fe3Bji3s2TWOnZLKL-IFMlXrvIDQmgTDKe8MkdyM7VnTjRtmVD6Vs0vMYEgbck9o-0u2i6ZRr?purpose=fullsize)
+
+Survival Horror3D First PersonYeti AI EnemySingle Player
+
+Storyline:
+
+A Himalayan hiker goes on a solo expedition into a remote, unexplored Himalayan region of Nepal. During a sudden snowstorm, the ground collapses beneath him. He falls deep into an ancient underground cave.
+
+His equipment is damaged. His communication system is offline. His flashlight is dying.
+
+Inside the cave, he discovers abandoned expedition camps, mysterious footprints, ancient symbols, frozen bodies, and evidence that something enormous lives beneath the mountains.
+
+Something is watching him.
+
+The Yeti is real. And it knows he is there.
+
+### Complete Google AI Studio development prompt
+
+Copy the following entire prompt into Google AI Studio Build mode.
+
+# MASTER DEVELOPMENT PROMPT
+## PROJECT: YETI – THE FORBIDDEN HIMALAYAS
+### Advanced 3D Himalayan Survival Horror Game
+
+Act as a senior AAA game development studio consisting of:
+- Game Director
+- Senior Three.js / WebGL Engineer
+- 3D Environment Artist
+- Character and Creature Designer
+- Gameplay Programmer
+- AI Behaviour Engineer
+- Sound Designer
+- Horror Narrative Designer
+- UI/UX Designer
+- Performance Optimization Engineer
+- QA Engineer
+
+Your task is to DESIGN, DEVELOP, AND IMPLEMENT a complete, playable, immersive 3D survival horror game.
+
+Do not create a static mockup, landing page, game concept demonstration, or non-interactive 3D scene.
+
+Build an actual playable game with working movement, exploration, interaction, enemy AI, survival systems, objectives, sound, animations, game progression, and a complete ending.
+
+---
+
+# 1. GAME IDENTITY
+
+Game Title: YETI – THE FORBIDDEN HIMALAYAS
+
+Genre:
+- First-person survival horror
+- Psychological horror
+- Exploration
+- Adventure
+- Stealth survival
+- Mystery
+
+Platform:
+- Desktop browsers
+- Keyboard and mouse
+- Responsive mobile/tablet support where practical
+
+Technology:
+- React
+- TypeScript
+- Three.js
+- React Three Fiber where appropriate
+- Drei where appropriate
+- Web Audio API
+- CSS for advanced interface design
+
+Use a modular, maintainable architecture.
+
+Use real-time 3D rendering.
+
+Do not use static images as substitutes for interactive 3D environments.
+
+Use procedural geometry, textures, lighting, particles, and animations whenever original 3D assets are unavailable.
+
+---
+
+# 2. STORY AND GAME WORLD
+
+The game takes place in a fictional remote Himalayan region inspired by the Nepal Himalayas.
+
+The player is a professional mountain explorer.
+
+During an expedition, a massive snowstorm develops.
+
+The player discovers an unusual cave entrance while looking for shelter.
+
+Suddenly, the snow-covered ground collapses.
+
+The player falls into a deep underground cave system.
+
+The player wakes up injured, disoriented, and alone.
+
+The radio is broken.
+
+The GPS is unavailable.
+
+The flashlight is damaged.
+
+The only objective is to survive and escape.
+
+However, the cave contains an unknown creature known locally as the Yeti.
+
+The Yeti is intelligent, territorial, extremely strong, and capable of tracking the player's movements.
+
+The player must discover the mystery of the cave while avoiding the creature.
+
+Create an atmospheric, mysterious narrative through:
+- Environmental storytelling
+- Abandoned expedition camps
+- Diaries and handwritten notes
+- Radio transmissions
+- Mysterious footprints
+- Ancient Himalayan symbols
+- Hidden underground chambers
+- Frozen remains
+- Strange sounds
+- Unexpected creature appearances
+
+Avoid revealing the entire mystery at the beginning.
+
+---
+
+# 3. MAIN CHARACTER
+
+Create a realistic first-person Himalayan hiker.
+
+Character appearance:
+- Professional mountain jacket
+- Hiking trousers
+- Snow boots
+- Gloves
+- Backpack
+- Headlamp
+- Climbing equipment
+- Emergency radio
+- Flashlight
+
+First-person body visibility:
+- Show hands when appropriate.
+- Show flashlight in the player's hand.
+- Show climbing rope during climbing.
+- Show hands during object interaction.
+- Show realistic body movement while walking and running.
+
+Character animations:
+- Walking
+- Running
+- Crouching
+- Crawling
+- Falling
+- Getting injured
+- Climbing
+- Opening doors
+- Picking up objects
+- Using equipment
+- Recovering from falls
+
+Implement realistic camera movement and subtle head bob.
+
+Provide settings to adjust camera sensitivity and head bob.
+
+---
+
+# 4. 3D ENVIRONMENT DESIGN
+
+Create a visually detailed Himalayan environment.
+
+## Environment A: Himalayan Mountain
+
+The opening scene should feature:
+
+- Massive snow-covered mountains
+- Realistic mountain terrain
+- Pine forests
+- Frozen rivers
+- Snow-covered rocks
+- Mountain cliffs
+- Heavy snowfall
+- Thick fog
+- Dark storm clouds
+- Strong mountain winds
+- Distant mountain silhouettes
+
+Lighting:
+- Cold blue environmental lighting
+- Realistic shadows
+- Dynamic fog
+- Atmospheric volumetric-style effects where performance allows
+- Cinematic weather transitions
+
+## Environment B: Cave Entrance
+
+Create a massive cave opening surrounded by:
+- Snow
+- Rocks
+- Broken trees
+- Ice formations
+- Footprints
+- Climbing equipment
+
+The ground must collapse during the scripted opening sequence.
+
+## Environment C: Underground Cave
+
+Create a complex underground cave system.
+
+Include:
+- Narrow tunnels
+- Massive underground chambers
+- Ice-covered walls
+- Stalactites
+- Stalagmites
+- Frozen waterfalls
+- Underground lakes
+- Ancient carvings
+- Rock bridges
+- Dangerous cliffs
+- Hidden passages
+- Abandoned camps
+- Dark tunnels
+
+The cave must have interconnected exploration areas rather than one simple room.
+
+Use natural cave geometry and environmental variation.
+
+## Environment D: Ancient Yeti Territory
+
+Create a mysterious ancient underground area.
+
+Include:
+- Large creature footprints
+- Bone structures
+- Ancient stone structures
+- Massive claw marks
+- Unusual cave paintings
+- Destroyed expedition equipment
+- Hidden creature nests
+
+Make the environment progressively more frightening as the player advances.
+
+---
+
+# 5. THE YETI CREATURE
+
+This is the most important character in the game.
+
+Design an original, terrifying, realistic Himalayan Yeti.
+
+Appearance:
+- Extremely tall humanoid creature
+- Massive muscular body
+- Thick white and grey fur
+- Long arms
+- Large hands
+- Powerful legs
+- Distinctive facial structure
+- Deep-set eyes
+- Long claws
+- Heavy breathing
+- Realistic creature proportions
+
+The Yeti should look believable and frightening, not cartoonish.
+
+## Creature animations
+
+Implement:
+1. Idle breathing
+2. Slow walking
+3. Heavy walking
+4. Running
+5. Looking around
+6. Sniffing the environment
+7. Searching
+8. Listening
+9. Stalking
+10. Attacking
+11. Roaring
+12. Hiding
+13. Climbing or navigating suitable terrain
+14. Retreating
+15. Investigating sounds
+
+Use skeletal animation if an appropriate model is available.
+
+If unavailable, implement procedural animation and articulated body movement.
+
+Never represent the Yeti as a static model.
+
+## Yeti AI SYSTEM
+
+Build a state-based intelligent enemy AI.
+
+States:
+
+- Sleeping
+- Idle
+- Patrolling
+- Investigating
+- Searching
+- Stalking
+- Chasing
+- Attacking
+- Retreating
+- Returning to territory
+
+The Yeti should react to:
+
+- Player visibility
+- Flashlight exposure
+- Running sounds
+- Walking sounds
+- Rock impacts
+- Object interactions
+- Player location
+- Environmental noise
+
+The creature should not always know the player's exact position.
+
+Implement detection ranges, line-of-sight checks, hearing distance, search behaviour, and memory of the last detected player position.
+
+When the player hides, the Yeti should investigate nearby areas.
+
+Create unpredictable encounters without unfairly spawning the creature directly beside the player.
+
+Add difficulty levels that modify detection, reaction speed, and enemy aggression.
+
+---
+
+# 6. CORE GAMEPLAY MECHANICS
+
+Implement a complete first-person controller.
+
+Movement:
+- W = Forward
+- S = Backward
+- A = Left
+- D = Right
+- Shift = Sprint
+- Ctrl = Crouch
+- Space = Jump
+- E = Interact
+- F = Flashlight
+- Tab = Inventory
+- R = Reload or recharge equipment where appropriate
+- Esc = Pause
+
+Implement:
+- Gravity
+- Collision detection
+- Ground detection
+- Slopes
+- Climbing
+- Falling
+- Swimming where applicable
+- Sprint stamina
+- Crouching
+- Smooth camera movement
+
+Do not allow the player to walk through cave walls, floors, rocks, or solid objects.
+
+Use a proper collision system.
+
+---
+
+# 7. SURVIVAL SYSTEM
+
+Create a complete survival interface.
+
+Health:
+- Player starts with 100 health.
+- Falling causes damage.
+- Creature attacks cause damage.
+- Environmental hazards cause damage.
+
+Stamina:
+- Sprinting consumes stamina.
+- Stamina regenerates when resting.
+- Low stamina reduces movement capability.
+
+Body Temperature:
+- Cold environments reduce body temperature.
+- Staying near a fire increases warmth.
+- Cold conditions gradually affect player health and stamina.
+
+Flashlight Battery:
+- Flashlight has limited battery.
+- Battery slowly decreases while enabled.
+- Batteries can be discovered.
+- Flashlight can be switched off to conserve power.
+
+Fear System:
+- Darkness increases fear.
+- Nearby Yeti presence increases fear.
+- Strange sounds increase fear.
+- Being chased increases fear.
+
+Fear effects:
+- Breathing becomes faster.
+- Camera shake increases slightly.
+- Audio heartbeat becomes louder.
+- Visual distortion increases subtly.
+
+Keep horror effects adjustable and avoid excessive motion that could cause discomfort.
+
+---
+
+# 8. INVENTORY SYSTEM
+
+Create an interactive inventory.
+
+Initial equipment:
+- Flashlight
+- Emergency radio
+- Small first-aid kit
+- Backpack
+- Climbing rope
+- Water bottle
+
+Collectible items:
+- Batteries
+- Medical supplies
+- Food
+- Matches
+- Rope
+- Keys
+- Expedition notes
+- Maps
+- Radio components
+- Tools
+
+Inventory functionality:
+- Open and close inventory.
+- Display item icons.
+- Show item descriptions.
+- Display quantities.
+- Use consumable items.
+- Combine selected items where appropriate.
+- Drop items where supported.
+
+All inventory interactions must work.
+
+---
+
+# 9. OBJECTIVE AND MISSION SYSTEM
+
+Create a dynamic mission system.
+
+MISSION 1: THE EXPEDITION
+
+- Start the game in the Himalayan mountains.
+- Explore the environment.
+- Find shelter.
+- Discover the cave entrance.
+
+MISSION 2: THE FALL
+
+- Trigger a scripted ground collapse.
+- Play falling animation.
+- Apply impact effects.
+- Start underground survival.
+
+MISSION 3: THE DARKNESS
+
+- Find the flashlight.
+- Locate the backpack.
+- Restore basic equipment.
+- Find an alternative route.
+
+MISSION 4: SOMETHING IS WATCHING
+
+- Discover unusual footprints.
+- Hear strange breathing.
+- Find destroyed expedition equipment.
+- Experience the first Yeti encounter.
+
+MISSION 5: SURVIVE
+
+- Avoid the Yeti.
+- Collect batteries.
+- Find medical supplies.
+- Locate an abandoned research camp.
+
+MISSION 6: THE SECRET
+
+- Discover ancient cave structures.
+- Collect expedition documents.
+- Find the hidden Yeti territory.
+- Understand what happened to previous explorers.
+
+MISSION 7: ESCAPE
+
+- Find the underground exit.
+- Restore communication.
+- Navigate dangerous terrain.
+- Survive the final creature encounter.
+- Escape the cave system.
+
+Create multiple endings:
+
+ENDING A: SURVIVAL
+The player escapes and reaches the mountain rescue station.
+
+ENDING B: LOST IN THE HIMALAYAS
+The player fails to escape.
+
+ENDING C: THE DISCOVERY
+The player discovers evidence that the Yeti is protecting something ancient.
+
+ENDING D: SECRET ENDING
+The player finds a hidden chamber and discovers an unexpected truth about the Yeti.
+
+Player decisions and collected evidence should influence the ending.
+
+---
+
+# 10. HORROR AND AUDIO DESIGN
+
+Audio is essential.
+
+Implement spatial 3D audio where supported.
+
+Environmental audio:
+- Strong mountain wind
+- Snowstorms
+- Falling snow
+- Ice cracking
+- Water dripping
+- Underground water
+- Rocks falling
+- Distant echoes
+
+Creature audio:
+- Heavy breathing
+- Growling
+- Roaring
+- Footsteps
+- Sniffing
+- Scratching
+- Distant calls
+
+Player audio:
+- Footsteps on snow
+- Footsteps on rocks
+- Heavy breathing
+- Heartbeat
+- Injury sounds
+- Equipment movement
+
+Create a dynamic soundtrack.
+
+Audio should change according to:
+- Player location
+- Yeti distance
+- Player fear
+- Chase events
+- Story progression
+
+Use audio occlusion and directional effects where practical.
+
+Do not continuously play loud horror music.
+
+Use silence to build tension.
+
+---
+
+# 11. CINEMATIC EVENTS
+
+Create scripted cinematic moments.
+
+Opening cinematic:
+- Show Himalayan mountains.
+- Introduce the explorer.
+- Start the snowstorm.
+- Show the explorer discovering the cave.
+- Trigger the ground collapse.
+- Show the fall.
+- Fade to darkness.
+- Start the survival gameplay.
+
+First Yeti encounter:
+- Player hears heavy breathing.
+- Flashlight flickers.
+- Distant silhouette appears.
+- The creature disappears behind rocks.
+- Player discovers enormous footprints.
+
+Chase sequence:
+- Yeti roars.
+- Camera reacts.
+- Snow and rock particles appear.
+- Player must run and find shelter.
+- The Yeti pursues the player.
+
+Use scripted camera animation and gameplay transitions.
+
+Avoid taking control away from the player for unnecessarily long periods.
+
+---
+
+# 12. INTERACTIVE ENVIRONMENT
+
+Objects should be interactive.
+
+Examples:
+- Open abandoned boxes.
+- Pick up batteries.
+- Read notes.
+- Activate switches.
+- Open cave doors.
+- Climb ropes.
+- Move small obstacles.
+- Examine footprints.
+- Operate an emergency radio.
+- Light a campfire.
+- Hide behind rocks.
+- Enter narrow passages.
+
+Use an interaction prompt:
+
+"PRESS E TO INTERACT"
+
+Show contextual information.
+
+Interactions must be functional, not decorative.
+
+---
+
+# 13. ADVANCED GAME UI/UX
+
+Create a professional, immersive horror game interface.
+
+## Main menu
+
+Display:
+
+YETI
+THE FORBIDDEN HIMALAYAS
+
+Menu options:
+- New Game
+- Continue
+- Load Game
+- Settings
+- How to Play
+- Credits
+- Exit
+
+Background:
+- Cinematic snowy Himalayan mountains.
+- A distant mysterious creature silhouette.
+- Slow moving snow particles.
+- Dark cinematic atmosphere.
+
+## In-game HUD
+
+Display:
+- Health
+- Stamina
+- Body temperature
+- Flashlight battery
+- Fear level
+- Interaction prompts
+- Current objective
+
+Keep the interface minimal and immersive.
+
+## Pause menu
+
+- Resume
+- Restart checkpoint
+- Settings
+- Controls
+- Save Game
+- Main Menu
+
+## Settings
+
+Include:
+- Graphics quality
+- Resolution scaling
+- Shadows
+- Texture quality
+- Anti-aliasing
+- Mouse sensitivity
+- Master volume
+- Music volume
+- Sound effects volume
+- Brightness
+- Field of view
+- Camera shake
+- Head bob
+- Subtitles
+- Difficulty
+
+All settings must be functional.
+
+---
+
+# 14. SAVE AND PROGRESSION SYSTEM
+
+Implement:
+- Automatic checkpoints
+- Manual saving
+- Continue game
+- Mission progression
+- Collected item persistence
+- Inventory persistence
+- Player health persistence
+- Story progression persistence
+- Ending records
+
+For the browser version, use IndexedDB or another appropriate local persistence system.
+
+Handle corrupted or unavailable save data gracefully.
+
+---
+
+# 15. GRAPHICS AND RENDERING
+
+Target a cinematic, realistic visual style.
+
+Implement:
+- Physically based materials
+- Realistic terrain
+- Detailed rock materials
+- Snow materials
+- Ice materials
+- Realistic fog
+- Dynamic lighting
+- Shadow mapping
+- Particle systems
+- Environmental effects
+- Screen-space effects where practical
+- Cinematic color grading
+- Depth of field for cinematic sequences
+
+Use quality presets:
+
+LOW:
+For integrated graphics and lower-end devices.
+
+MEDIUM:
+Balanced quality and performance.
+
+HIGH:
+Detailed lighting and shadows.
+
+ULTRA:
+Maximum supported quality.
+
+Do not sacrifice gameplay performance for unnecessary graphical effects.
+
+---
+
+# 16. GAME MAP AND LEVEL DESIGN
+
+Build a connected explorable world.
+
+Area 1: Himalayan Mountain Trail
+
+Area 2: Snowstorm Zone
+
+Area 3: Collapsed Cave Entrance
+
+Area 4: Underground Ice Tunnel
+
+Area 5: Abandoned Explorer Camp
+
+Area 6: Underground Lake
+
+Area 7: Ancient Cave Temple
+
+Area 8: Yeti Territory
+
+Area 9: Hidden Mountain Exit
+
+Use environmental landmarks to help navigation.
+
+Provide a map that gradually reveals discovered areas.
+
+The player should not be able to skip critical progression by walking through walls or exploiting collision gaps.
+
+---
+
+# 17. PERFORMANCE AND OPTIMIZATION
+
+This is a browser-based 3D game.
+
+Performance is critical.
+
+Implement:
+- Object pooling
+- Frustum culling
+- Level of detail
+- Efficient geometry
+- Texture compression where available
+- Optimized shadow rendering
+- Lazy loading
+- Asset loading indicators
+- Proper memory management
+- Efficient animation loops
+- Cleanup of event listeners
+- Efficient collision detection
+
+Do not create thousands of unnecessary objects.
+
+Do not use extremely expensive real-time effects on low-end systems.
+
+Implement a fallback rendering mode.
+
+The game must handle window resizing correctly.
+
+Prevent:
+- Memory leaks
+- Unnecessary React re-renders
+- Camera jitter
+- Broken pointer lock
+- Stuck movement keys
+- Input conflicts
+- Incorrect collision behaviour
+- Blank screens after scene transitions
+
+---
+
+# 18. PROJECT ARCHITECTURE
+
+Use modular architecture.
+
+Suggested structure:
+
+src/
+  app/
+    App.tsx
+    GameShell.tsx
+
+  game/
+    GameEngine.ts
+    GameConfig.ts
+    GameState.ts
+
+  scenes/
+    MainMenuScene.tsx
+    HimalayanScene.tsx
+    CaveScene.tsx
+    YetiTerritoryScene.tsx
+
+  player/
+    PlayerController.ts
+    PlayerMovement.ts
+    PlayerInteraction.ts
+    PlayerHealth.ts
+    PlayerStamina.ts
+
+  enemy/
+    YetiController.ts
+    YetiAI.ts
+    YetiDetection.ts
+    YetiAnimation.ts
+
+  systems/
+    InventorySystem.ts
+    SurvivalSystem.ts
+    MissionSystem.ts
+    SaveSystem.ts
+    AudioSystem.ts
+    WeatherSystem.ts
+    InteractionSystem.ts
+
+  ui/
+    MainMenu.tsx
+    GameHUD.tsx
+    Inventory.tsx
+    PauseMenu.tsx
+    SettingsMenu.tsx
+    MapScreen.tsx
+    MissionScreen.tsx
+
+  world/
+    Terrain.tsx
+    CaveGenerator.ts
+    Environment.tsx
+    Lighting.tsx
+    Particles.tsx
+
+  assets/
+    models/
+    textures/
+    audio/
+    fonts/
+
+Use clean separation of responsibilities.
+
+Avoid putting the entire game inside one enormous React component.
+
+---
+
+# 19. DEVELOPMENT AND IMPLEMENTATION RULES
+
+IMPORTANT:
+
+1. Build a genuinely playable game.
+2. Implement working 3D movement.
+3. Implement functional collision detection.
+4. Implement actual enemy behaviour.
+5. Implement functional inventory.
+6. Implement real mission progression.
+7. Implement persistent save data.
+8. Implement functional audio controls.
+9. Implement interactive objects.
+10. Implement multiple endings.
+
+Do not use placeholder buttons that do nothing.
+
+Do not display fake health or battery indicators that are disconnected from game logic.
+
+Do not create a static Yeti image instead of a moving enemy.
+
+If external 3D assets are unavailable, use procedural 3D geometry and clearly separated asset-loading modules.
+
+Do not invent asset URLs.
+
+Handle missing assets gracefully.
+
+Build the core game loop first, then progressively implement advanced features.
+
+---
+
+# 20. DEVELOPMENT PHASES
+
+PHASE 1:
+Build the complete application shell, main menu, Three.js rendering engine, first-person controls, and Himalayan opening environment.
+
+PHASE 2:
+Build the cave environment, player movement, collision detection, flashlight, inventory, and survival systems.
+
+PHASE 3:
+Implement the Yeti model, animation, AI states, hearing, vision, stalking, and chasing.
+
+PHASE 4:
+Implement missions, collectibles, interactive environments, storytelling, and checkpoints.
+
+PHASE 5:
+Implement audio, cinematic sequences, advanced lighting, weather, and horror effects.
+
+PHASE 6:
+Implement save/load, multiple endings, settings, graphics optimization, and quality assurance.
+
+Do not stop after Phase 1.
+
+Continue implementing the remaining phases until a complete playable game is delivered.
+
+---
+
+# 21. FINAL QUALITY ASSURANCE
+
+Before declaring the game complete, test:
+
+- Main menu works.
+- New Game works.
+- Player can move.
+- Camera works.
+- Collision works.
+- Flashlight works.
+- Inventory works.
+- Items can be collected.
+- Health and stamina work.
+- Temperature system works.
+- Yeti AI works.
+- Yeti detects the player.
+- Yeti can investigate sounds.
+- Yeti can chase the player.
+- Player can hide.
+- Missions progress correctly.
+- Checkpoints work.
+- Saving and loading work.
+- Settings work.
+- Audio controls work.
+- All menus work.
+- Endings work.
+- No fatal console errors.
+- No game-breaking memory leaks.
+
+Test on desktop and a lower-performance device.
+
+Fix errors before adding more decorative features.
+
+---
+
+# FINAL DIRECTIVE
+
+Create an original, immersive, atmospheric, high-quality 3D Himalayan survival horror game.
+
+The most important priorities are:
+
+1. Realistic and frightening Yeti.
+2. Beautiful and believable Himalayan environments.
+3. Immersive underground cave exploration.
+4. Intelligent creature AI.
+5. Genuine survival mechanics.
+6. Excellent sound design.
+7. Smooth first-person gameplay.
+8. Professional UI.
+9. Complete story progression.
+10. Stable performance.
+
+The player should feel genuinely isolated, vulnerable, and hunted in the mysterious Himalayan mountains.
+
+Make every encounter suspenseful.
+
+Make every cave feel dangerous.
+
+Make the Yeti unpredictable.
+
+Make survival meaningful.
+
+**BUILD THE ACTUAL GAME, NOT JUST A DEMONSTRATION.**
+
+### Visual direction
+
+These are the visual references I recommend for the game.
+
+![Terrorstorm: Ground Zero - Kotaku](https://images.openai.com/static-rsc-4/fyztG7MD_CMOrfC08YXj8dkVxXnor1iF2dM0CZogqAbc1bEG75bL2jA0szCExImYleQw4VTpZjt3E7LLPX1oAUD0l1racrVknHNLZ9UHOpJ_ZX2Ae5hDW450gDUHFLwFCS2fFFxDKwQ6JFWAWE5bhpMu0r4SRiGYzn6LKahaskEfbJAznzi5kb3jY5XaJjhC?purpose=fullsize)
+
+1\. Himalayan wilderness
+
+Opening exploration and snowstorm.
+
+![Yeti Encounter | Fiction](https://images.openai.com/static-rsc-4/c0-GhlNokc12ZmeZIVYrsMvWRbQnnLA57wY1RwrKv6p-67w8kZ1xicKHwyxXmWaKOCR6io9VqlSBgiDw97y-sFL-NnuVnCrSMULz10Ptsb8remOBcgqvGg8uqThP5JCD1nTu6Mt9WwO6_h_P6-nLrMFftN6zXDFa7O4YNB_QJbVd0CgUG_aNxki3CORAGBy1?purpose=fullsize)
+
+2\. Yeti creature
+
+Terrifying, realistic creature design.
+
+![Realm Otherworldly Ice Caverns A Fantasy Of Glowing Light And Frozen Wonder Backgrounds | JPG Free Download - Pikbest](https://images.openai.com/static-rsc-4/hXW9mggLU-teamVvRmnI2BULm4GsmcFi4X4h1ZHBgD_zBhmKg9jJdJoMzGQ6cDWIteyHwNU8HCaN0QqKd-j1G-_OtEXnZdutrR9oTqCJmDUP2_eKLK42nLhBaS_jKnkmZ9Pa6ogKq3OLUnWzyfoT4gduVc3b9p_ZJyS8kPyR6uFPzF_DJjxZN_LjH6N_XLmb?purpose=fullsize)
+
+3\. Underground cave
+
+Exploration, puzzles and survival.
+
+![Sons of the Forest: Tips and Tricks for Beginners - Basics - Getting Started | Sons of the Forest | Gamer Guides®](https://images.openai.com/static-rsc-4/GOM5WWID9_iWAOZT2U4LC0k1cA0WsRmszJ-SmmVT_SVFl-DrHSxax_JGBL7kjhd470opeRwe4OAU-8fHHreuYZHqH5OJbdnPXY8-au3ajX7w3DSJyfPAjxAX7FHhq3zHlrmAu45PdOq5xJ7Ed-QMBvmfo_3l5WSeXGAwxRhmnDIfsNol2F2H5bxLJ1jlC1ia?purpose=fullsize)
+
+4\. Horror gameplay
+
+Flashlight, darkness and suspense.
+
+### My recommended development strategy
+
+Google AI Studio can help generate the application, but a genuinely advanced 3D horror game is too large to reliably complete in one generation. Use the master prompt to establish the architecture and then implement each phase, testing before moving forward.
+
+Three particularly important things:
+
+* Yeti AI: It should hunt based on sound and visibility, not simply teleport or follow the player.
+
+* Real 3D assets: Use animated GLB/GLTF models for the hiker and Yeti when available. Procedural geometry is a fallback, not a substitute for a finished creature.
+
+* Performance: Start with optimized Three.js and scalable graphics so the game can run on ordinary laptops.
+
+My suggestion is to make the first release a polished desktop-browser game, then expand to Android with mobile controls.
+
+17
+
+17
+
+17

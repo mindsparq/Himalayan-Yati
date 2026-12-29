@@ -1,0 +1,6 @@
+{
+  "name": "Yeti Himalayas",
+  "description": "First-person 3D Himalayan survival horror game with real-time cave exploration, intelligent Yeti AI, survival mechanics, and Gemini Expedition Radio AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
