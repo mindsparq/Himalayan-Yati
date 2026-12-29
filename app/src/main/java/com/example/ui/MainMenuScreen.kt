@@ -67,6 +67,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.game.ActiveOverlay
 import com.example.game.AppLanguage
+import com.example.game.Difficulty
 import com.example.game.EndingType
 import com.example.game.GameUiState
 import com.example.game.LocalizedText
@@ -87,6 +88,7 @@ fun MainMenuScreen(
     uiState: GameUiState,
     onNewGame: () -> Unit,
     onContinue: () -> Unit,
+    onSelectDifficulty: (Difficulty) -> Unit,
     onToggleMenuMusic: () -> Unit,
     onToggleLanguage: () -> Unit,
     onOpenOverlay: (ActiveOverlay) -> Unit,
@@ -291,6 +293,71 @@ fun MainMenuScreen(
                     .widthIn(max = 440.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Expedition Difficulty Selector (Story / Survival / Nightmare)
+                Surface(
+                    color = DeepGlacier.copy(alpha = 0.78f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, IceAccent.copy(alpha = 0.30f)),
+                    modifier = Modifier.fillMaxWidth().testTag("menu_difficulty_selector")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = LocalizedText.difficultyHeader(lang),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IceAccent,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Difficulty.entries.forEach { diff ->
+                                val selected = uiState.settings.difficulty == diff
+                                val activeColor = when (diff) {
+                                    Difficulty.STORY -> IceAccent
+                                    Difficulty.NORMAL -> EmberOrange
+                                    Difficulty.NIGHTMARE -> Color(0xFFFF5252)
+                                }
+                                OutlinedButton(
+                                    onClick = { onSelectDifficulty(diff) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("difficulty_${diff.name.lowercase()}"),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = if (selected) activeColor.copy(alpha = 0.24f) else ObsidianNight.copy(alpha = 0.55f),
+                                        contentColor = if (selected) activeColor else ColdMist
+                                    ),
+                                    border = BorderStroke(
+                                        if (selected) 1.5.dp else 0.75.dp,
+                                        if (selected) activeColor else Color.White.copy(alpha = 0.16f)
+                                    )
+                                ) {
+                                    Text(
+                                        text = LocalizedText.difficultyLabel(diff, lang),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = LocalizedText.difficultyDesc(uiState.settings.difficulty, lang),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedSteel,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
                 if (uiState.hasContinueSave) {
                     Button(
                         onClick = onContinue,

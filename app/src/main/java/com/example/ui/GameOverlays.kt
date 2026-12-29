@@ -25,16 +25,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +49,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,10 +73,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.ai.JournalDecodeState
+import com.example.ai.YetiWeaknessHint
+import com.example.game.AppLanguage
 import com.example.game.AreaId
 import com.example.game.EndingType
 import com.example.game.GameUiState
 import com.example.game.ItemType
+import com.example.game.LocalizedText
 import com.example.game.LoreNote
 import com.example.game.WorldData
 import com.example.ui.theme.ColdMist
@@ -92,16 +102,19 @@ import kotlin.math.sin
 @Composable
 fun InventoryOverlay(
     uiState: GameUiState,
+    decodedHints: Map<String, YetiWeaknessHint>,
     onUseItem: (ItemType) -> Unit,
     onCombineItems: (ItemType, ItemType) -> Unit,
     onDropItem: (ItemType) -> Unit,
     onReadNote: (LoreNote) -> Unit,
     onClose: () -> Unit
 ) {
+    val lang = uiState.settings.language
     var selectedTab by remember { mutableIntStateOf(0) }
     var combineFirst by remember { mutableStateOf<ItemType?>(null) }
+    val totalNotesCount = WorldData.loreNotes.size
 
-    OverlayBackdrop(title = "EXPEDITION BACKPACK", onClose = onClose) {
+    OverlayBackdrop(title = LocalizedText.inventoryTitle(lang), onClose = onClose) {
         TabRow(
             selectedTabIndex = selectedTab,
             containerColor = DeepGlacier,
@@ -110,13 +123,13 @@ fun InventoryOverlay(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("EQUIPMENT (${uiState.inventory.size})") },
+                text = { Text("${LocalizedText.tabItems(lang)} (${uiState.inventory.size})") },
                 icon = { Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("NOTES (${uiState.collectedNotes.size}/6)") },
+                text = { Text("${LocalizedText.tabNotes(lang)} (${uiState.collectedNotes.size}/$totalNotesCount)") },
                 icon = { Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
         }
@@ -136,13 +149,13 @@ fun InventoryOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Combining ${combineFirst!!.displayName} — tap another Radio component.",
+                        text = LocalizedText.selectCombineHint(LocalizedText.itemDisplayName(combineFirst!!, lang), lang),
                         style = MaterialTheme.typography.bodyMedium,
                         color = SnowWhite,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedButton(onClick = { combineFirst = null }) {
-                        Text("CANCEL")
+                        Text(if (lang == AppLanguage.NEPALI) "रद्द" else "CANCEL")
                     }
                 }
             }
@@ -151,7 +164,11 @@ fun InventoryOverlay(
         if (selectedTab == 0) {
             if (uiState.inventory.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Backpack lost in the fall — recover it in the Ice Tunnel.", color = MutedSteel)
+                    Text(
+                        if (lang == AppLanguage.NEPALI) "झोला पहिरोमा खस्यो — बरफ सुरुङमा अगाडि खोज्नुहोस्।"
+                        else "Backpack lost in the fall — recover it in the Ice Tunnel.",
+                        color = MutedSteel
+                    )
                 }
             } else {
                 LazyColumn(
@@ -180,7 +197,7 @@ fun InventoryOverlay(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "${entry.type.displayName}  ×${entry.quantity}",
+                                            text = "${LocalizedText.itemDisplayName(entry.type, lang)}  ×${entry.quantity}",
                                             style = MaterialTheme.typography.titleMedium,
                                             color = SnowWhite
                                         )
@@ -201,7 +218,7 @@ fun InventoryOverlay(
                                             modifier = Modifier.height(48.dp).testTag("inv_use_${entry.type.id}"),
                                             colors = ButtonDefaults.buttonColors(containerColor = IceAccent, contentColor = ObsidianNight)
                                         ) {
-                                            Text("USE", style = MaterialTheme.typography.labelLarge)
+                                            Text(LocalizedText.useBtn(lang), style = MaterialTheme.typography.labelLarge)
                                         }
                                     }
                                     if (isCombinable) {
@@ -221,10 +238,7 @@ fun InventoryOverlay(
                                         ) {
                                             Icon(Icons.Default.Build, contentDescription = null, tint = EmberOrange, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text(
-                                                if (combineFirst != null && combineFirst != entry.type) "COMBINE HERE" else "COMBINE",
-                                                color = EmberOrange
-                                            )
+                                            Text(LocalizedText.combineBtn(lang), color = EmberOrange)
                                         }
                                     }
                                     if (entry.type.droppable) {
@@ -233,7 +247,7 @@ fun InventoryOverlay(
                                             modifier = Modifier.height(48.dp),
                                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
                                         ) {
-                                            Text("DROP", color = MutedSteel)
+                                            Text(LocalizedText.dropBtn(lang), color = MutedSteel)
                                         }
                                     }
                                 }
@@ -246,31 +260,108 @@ fun InventoryOverlay(
             if (uiState.collectedNotes.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        "No expedition notes discovered yet. Explore camps and cairns to uncover the cave's mystery.",
+                        LocalizedText.noNotesYet(lang),
                         color = MutedSteel,
                         textAlign = TextAlign.Center
                     )
                 }
             } else {
+                val collectedJournals = uiState.collectedNotes.count { it.isIceCaveJournal }
+                val totalJournals = WorldData.loreNotes.count { it.isIceCaveJournal }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    item(key = "journal_progress_header") {
+                        Surface(
+                            color = DeepGlacier,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, IceAccent.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Default.MenuBook, contentDescription = null, tint = IceAccent, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        LocalizedText.journalsSectionTitle(collectedJournals, totalJournals, lang),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = IceAccent,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Text(
+                                    "AI: ${decodedHints.size}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = VitalEmerald,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
                     items(uiState.collectedNotes, key = { it.id }) { note ->
+                        val hint = decodedHints[note.id]
+                        val cardAccent = if (note.isIceCaveJournal) IceAccent else EmberOrange
                         Surface(
                             color = FrostCard,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, EmberOrange.copy(alpha = 0.35f)),
+                            border = BorderStroke(1.dp, cardAccent.copy(alpha = 0.42f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { onReadNote(note) }
+                                .testTag("note_card_${note.id}")
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Text(note.title, style = MaterialTheme.typography.titleMedium, color = EmberOrange)
-                                Text("${note.author} • ${note.date} • ${note.areaId.title}", style = MaterialTheme.typography.labelSmall, color = IceAccent)
-                                Spacer(Modifier.height(6.dp))
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (note.isIceCaveJournal) {
+                                    Surface(
+                                        color = IceAccent.copy(alpha = 0.16f),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = LocalizedText.iceCaveJournalBadge(lang),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = IceAccent,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(note.title, style = MaterialTheme.typography.titleMedium, color = cardAccent)
+                                Text(
+                                    "${note.author} • ${note.date} • ${LocalizedText.areaTitle(note.areaId, lang)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MutedSteel
+                                )
                                 Text(note.body, style = MaterialTheme.typography.bodyMedium, color = ColdMist, maxLines = 3)
+                                if (hint != null) {
+                                    Surface(
+                                        color = VitalEmerald.copy(alpha = 0.14f),
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = BorderStroke(0.75.dp, VitalEmerald.copy(alpha = 0.45f)),
+                                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = VitalEmerald, modifier = Modifier.size(14.dp))
+                                            Text(
+                                                text = "${hint.weaknessTitle} — ${hint.recommendedItem}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = VitalEmerald,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -283,13 +374,31 @@ fun InventoryOverlay(
 @Composable
 fun NoteReaderOverlay(
     note: LoreNote,
+    lang: AppLanguage,
+    decodedHint: YetiWeaknessHint?,
+    decodeState: JournalDecodeState,
+    onDecodeWeakness: (LoreNote, AppLanguage, Boolean) -> Unit,
     onClose: () -> Unit
 ) {
     val previewPainter = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_yeti_cavern_1798458551481)
     } else null
 
-    OverlayBackdrop(title = "EXPEDITION DOCUMENT", onClose = onClose) {
+    val isDecodingThis = decodeState is JournalDecodeState.Decoding && decodeState.noteId == note.id
+    val decodeError = (decodeState as? JournalDecodeState.Error)?.takeIf { it.noteId == note.id }?.message
+    val hasFreshHint = decodedHint != null && decodedHint.language == lang
+
+    // Automatically unlock Yeti Weakness Hint via Gemini AI when reading an Ice Cave Journal
+    LaunchedEffect(note.id, lang) {
+        if (note.isIceCaveJournal && !hasFreshHint && !isDecodingThis) {
+            onDecodeWeakness(note, lang, false)
+        }
+    }
+
+    OverlayBackdrop(
+        title = if (note.isIceCaveJournal) LocalizedText.iceCaveJournalBadge(lang) else LocalizedText.noteReaderHeader(lang),
+        onClose = onClose
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -310,22 +419,178 @@ fun NoteReaderOverlay(
             Surface(
                 color = FrostCard,
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, EmberOrange.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, (if (note.isIceCaveJournal) IceAccent else EmberOrange).copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(note.title, style = MaterialTheme.typography.headlineMedium, color = EmberOrange)
-                    Text("${note.author} • ${note.date}", style = MaterialTheme.typography.labelMedium, color = IceAccent)
+                    if (note.isIceCaveJournal && note.caveRegionTag.isNotBlank()) {
+                        Text(
+                            text = note.caveRegionTag.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IceAccent,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        note.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = if (note.isIceCaveJournal) IceAccent else EmberOrange
+                    )
+                    Text("${note.author} • ${note.date}", style = MaterialTheme.typography.labelMedium, color = MutedSteel)
                     Spacer(Modifier.height(4.dp))
                     Text(note.body, style = MaterialTheme.typography.bodyLarge, color = SnowWhite)
                 }
             }
+
+            // Gemini AI — Yeti Weakness Hint Card
+            Surface(
+                color = DeepGlacier,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(
+                    1.2.dp,
+                    when {
+                        decodedHint != null -> VitalEmerald.copy(alpha = 0.65f)
+                        decodeError != null -> DangerRed.copy(alpha = 0.65f)
+                        else -> IceAccent.copy(alpha = 0.45f)
+                    }
+                ),
+                modifier = Modifier.fillMaxWidth().testTag("journal_ai_weakness_card")
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = if (decodedHint != null) VitalEmerald else IceAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = LocalizedText.weaknessUnlockedHeader(lang),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (decodedHint != null) VitalEmerald else IceAccent,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    when {
+                        isDecodingThis -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.padding(vertical = 6.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.2.dp,
+                                    color = IceAccent
+                                )
+                                Text(
+                                    text = LocalizedText.decodingWeaknessLabel(lang),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = ColdMist
+                                )
+                            }
+                        }
+                        decodeError != null -> {
+                            Text(text = decodeError, style = MaterialTheme.typography.bodyMedium, color = DangerRed)
+                            OutlinedButton(
+                                onClick = { onDecodeWeakness(note, lang, true) },
+                                modifier = Modifier.height(48.dp).testTag("journal_retry_decode_button"),
+                                border = BorderStroke(1.dp, EmberOrange)
+                            ) {
+                                Text(LocalizedText.retryDecodeBtn(lang), color = EmberOrange)
+                            }
+                        }
+                        decodedHint != null -> {
+                            Text(
+                                text = decodedHint.weaknessTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = SnowWhite,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    LocalizedText.weaknessCountermeasureLabel(lang),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = VitalEmerald
+                                )
+                                Text(
+                                    decodedHint.tacticalHint,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = ColdMist
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Default.Warning, contentDescription = null, tint = EmberOrange, modifier = Modifier.size(16.dp))
+                                Column {
+                                    Text(
+                                        LocalizedText.weaknessDangerLabel(lang),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = EmberOrange
+                                    )
+                                    Text(
+                                        decodedHint.dangerWarning,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = SnowWhite.copy(alpha = 0.9f)
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = VitalEmerald.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(0.75.dp, VitalEmerald.copy(alpha = 0.45f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Default.Shield, contentDescription = null, tint = VitalEmerald, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = "${LocalizedText.weaknessGearLabel(lang)}: ${decodedHint.recommendedItem}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = VitalEmerald,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            if (!hasFreshHint) {
+                                OutlinedButton(
+                                    onClick = { onDecodeWeakness(note, lang, true) },
+                                    modifier = Modifier.height(48.dp).testTag("journal_translate_hint_button"),
+                                    border = BorderStroke(1.dp, IceAccent.copy(alpha = 0.6f))
+                                ) {
+                                    Text(LocalizedText.decodeWeaknessBtn(lang), color = IceAccent)
+                                }
+                            }
+                        }
+                        else -> {
+                            Button(
+                                onClick = { onDecodeWeakness(note, lang, false) },
+                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("journal_decode_weakness_button"),
+                                colors = ButtonDefaults.buttonColors(containerColor = VitalEmerald, contentColor = ObsidianNight)
+                            ) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(LocalizedText.decodeWeaknessBtn(lang), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
             Button(
                 onClick = onClose,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("note_reader_close_button"),
                 colors = ButtonDefaults.buttonColors(containerColor = IceAccent, contentColor = ObsidianNight)
             ) {
-                Text("CLOSE DOCUMENT", style = MaterialTheme.typography.labelLarge)
+                Text(LocalizedText.closeLabel(lang), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -336,7 +601,8 @@ fun WorldMapOverlay(
     uiState: GameUiState,
     onClose: () -> Unit
 ) {
-    OverlayBackdrop(title = "TOPOGRAPHIC CAVE MAP", onClose = onClose) {
+    val lang = uiState.settings.language
+    OverlayBackdrop(title = LocalizedText.mapTitle(lang), onClose = onClose) {
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -346,12 +612,12 @@ fun WorldMapOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    "DISCOVERED: ${uiState.discoveredAreas.size} / 9 ZONES",
+                    LocalizedText.mapSubtitle(uiState.discoveredAreas.size, lang),
                     style = MaterialTheme.typography.labelMedium,
                     color = IceAccent
                 )
                 Text(
-                    "CURRENT: ${uiState.currentArea.title.uppercase()}",
+                    LocalizedText.areaTitle(uiState.currentArea, lang),
                     style = MaterialTheme.typography.labelMedium,
                     color = EmberOrange
                 )
@@ -441,10 +707,26 @@ fun WorldMapOverlay(
                     modifier = Modifier.padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("NORTH (↑) = EXIT", style = MaterialTheme.typography.labelSmall, color = IceAccent)
-                    Text("● YOU", style = MaterialTheme.typography.labelSmall, color = SnowWhite)
-                    Text("● CAMPFIRE", style = MaterialTheme.typography.labelSmall, color = EmberOrange)
-                    Text("○ RESCUE", style = MaterialTheme.typography.labelSmall, color = VitalEmerald)
+                    Text(
+                        if (lang == AppLanguage.NEPALI) "उत्तर (↑) = निकास" else "NORTH (↑) = EXIT",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = IceAccent
+                    )
+                    Text(
+                        if (lang == AppLanguage.NEPALI) "● तपाईं" else "● YOU",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SnowWhite
+                    )
+                    Text(
+                        if (lang == AppLanguage.NEPALI) "● आगो" else "● CAMPFIRE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmberOrange
+                    )
+                    Text(
+                        if (lang == AppLanguage.NEPALI) "○ उद्धार" else "○ RESCUE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = VitalEmerald
+                    )
                 }
             }
         }
@@ -507,13 +789,19 @@ fun EndingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            val lang = uiState.settings.language
             Column(
                 modifier = Modifier.widthIn(max = 560.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(ending.subtitle.uppercase(), style = MaterialTheme.typography.labelLarge, color = accent)
-                Text(ending.title, style = MaterialTheme.typography.displayMedium, color = SnowWhite, textAlign = TextAlign.Center)
+                Text(
+                    LocalizedText.endingTitle(ending, lang),
+                    style = MaterialTheme.typography.displayMedium,
+                    color = SnowWhite,
+                    textAlign = TextAlign.Center
+                )
 
                 Surface(
                     color = DeepGlacier.copy(alpha = 0.88f),
@@ -522,7 +810,7 @@ fun EndingScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = ending.epilogue,
+                        text = LocalizedText.endingSummary(ending, lang),
                         style = MaterialTheme.typography.bodyLarge,
                         color = ColdMist,
                         modifier = Modifier.padding(18.dp)
@@ -539,10 +827,10 @@ fun EndingScreen(
                         modifier = Modifier.padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        StatBadge("ZONES", "${uiState.discoveredAreas.size}/9")
-                        StatBadge("NOTES", "${uiState.collectedNotes.size}/6")
-                        StatBadge("TIME", "${uiState.playTimeSeconds / 60}m ${uiState.playTimeSeconds % 60}s")
-                        StatBadge("ENDINGS", "${uiState.unlockedEndings.size}/4")
+                        StatBadge(LocalizedText.endingStatAreas(lang), "${uiState.discoveredAreas.size}/9")
+                        StatBadge(LocalizedText.endingStatNotes(lang), "${uiState.collectedNotes.size}/${WorldData.loreNotes.size}")
+                        StatBadge(LocalizedText.endingStatTime(lang), "${uiState.playTimeSeconds / 60}m ${uiState.playTimeSeconds % 60}s")
+                        StatBadge(LocalizedText.menuEndingsLabel(lang), "${uiState.unlockedEndings.size}/4")
                     }
                 }
 
@@ -556,7 +844,7 @@ fun EndingScreen(
                     ) {
                         Icon(Icons.Default.RestartAlt, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("RESTART LAST CHECKPOINT", style = MaterialTheme.typography.labelLarge)
+                        Text(LocalizedText.endingRetryBtn(lang), style = MaterialTheme.typography.labelLarge)
                     }
                 }
 
@@ -567,7 +855,7 @@ fun EndingScreen(
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("NEW EXPEDITION", style = MaterialTheme.typography.labelLarge)
+                    Text(LocalizedText.menuNewGameLabel(lang), style = MaterialTheme.typography.labelLarge)
                 }
 
                 OutlinedButton(
@@ -575,7 +863,7 @@ fun EndingScreen(
                     modifier = Modifier.fillMaxWidth().height(50.dp).testTag("ending_main_menu_button"),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
                 ) {
-                    Text("RETURN TO MAIN MENU", color = SnowWhite)
+                    Text(LocalizedText.pauseMainMenu(lang), color = SnowWhite)
                 }
             }
         }

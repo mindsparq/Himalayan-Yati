@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.game.ActiveOverlay
 import com.example.game.AppLanguage
 import com.example.game.AppScreen
 import com.example.game.Difficulty
@@ -40,6 +39,7 @@ import com.example.game.EndingType
 import com.example.game.GameSettings
 import com.example.game.GameUiState
 import com.example.game.GraphicsQuality
+import com.example.game.LocalizedText
 import com.example.ui.theme.ColdMist
 import com.example.ui.theme.DangerRed
 import com.example.ui.theme.DeepGlacier
@@ -56,6 +56,7 @@ import java.util.Locale
 
 @Composable
 fun PauseMenuOverlay(
+    lang: AppLanguage,
     onResume: () -> Unit,
     onRestartCheckpoint: () -> Unit,
     onOpenSaveLoad: () -> Unit,
@@ -63,7 +64,7 @@ fun PauseMenuOverlay(
     onOpenHowToPlay: () -> Unit,
     onMainMenu: () -> Unit
 ) {
-    OverlayBackdrop(title = "EXPEDITION PAUSED", onClose = onResume) {
+    OverlayBackdrop(title = LocalizedText.pauseTitle(lang), onClose = onResume) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -75,19 +76,19 @@ fun PauseMenuOverlay(
                 modifier = Modifier.fillMaxWidth().height(54.dp).testTag("pause_resume_button"),
                 colors = ButtonDefaults.buttonColors(containerColor = IceAccent, contentColor = ObsidianNight)
             ) {
-                Text("RESUME GAME", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(LocalizedText.pauseResume(lang), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
-            PauseItemButton("SAVE / LOAD GAME", "pause_save_load_button", onOpenSaveLoad)
-            PauseItemButton("RESTART CHECKPOINT", "pause_checkpoint_button", onRestartCheckpoint)
-            PauseItemButton("SETTINGS", "pause_settings_button", onOpenSettings)
-            PauseItemButton("CONTROLS & SURVIVAL GUIDE", "pause_controls_button", onOpenHowToPlay)
+            PauseItemButton(LocalizedText.pauseSaveLoad(lang), "pause_save_load_button", onOpenSaveLoad)
+            PauseItemButton(LocalizedText.pauseRestart(lang), "pause_checkpoint_button", onRestartCheckpoint)
+            PauseItemButton(LocalizedText.pauseSettings(lang), "pause_settings_button", onOpenSettings)
+            PauseItemButton(LocalizedText.pauseHowToPlay(lang), "pause_controls_button", onOpenHowToPlay)
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onMainMenu,
                 modifier = Modifier.fillMaxWidth().height(50.dp).testTag("pause_main_menu_button"),
                 border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.6f))
             ) {
-                Text("EXIT TO MAIN MENU", color = DangerRed)
+                Text(LocalizedText.pauseMainMenu(lang), color = DangerRed)
             }
         }
     }
@@ -113,10 +114,11 @@ fun SaveLoadOverlay(
     onLoadSlot: (Int) -> Unit,
     onClose: () -> Unit
 ) {
+    val lang = uiState.settings.language
     val canSave = uiState.screen == AppScreen.PLAYING
     val fmt = SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault())
 
-    OverlayBackdrop(title = if (canSave) "SAVE / LOAD EXPEDITION" else "LOAD EXPEDITION", onClose = onClose) {
+    OverlayBackdrop(title = LocalizedText.saveLoadTitle(lang), onClose = onClose) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -135,14 +137,22 @@ fun SaveLoadOverlay(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(slot.slotLabel, style = MaterialTheme.typography.labelLarge, color = IceAccent)
+                            Text(LocalizedText.slotLabel(slot.slotId, lang), style = MaterialTheme.typography.labelLarge, color = IceAccent)
                             if (!slot.isEmpty) {
                                 Text(fmt.format(Date(slot.timestampMillis)), style = MaterialTheme.typography.labelSmall, color = MutedSteel)
                             }
                         }
-                        Text(slot.areaTitle, style = MaterialTheme.typography.titleMedium, color = SnowWhite)
                         Text(
-                            text = if (slot.isEmpty) "No saved progress" else "${slot.missionTitle} • HP ${slot.health}%",
+                            text = if (slot.isEmpty) LocalizedText.emptySlotLabel(lang) else slot.areaTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = SnowWhite
+                        )
+                        Text(
+                            text = if (slot.isEmpty) {
+                                if (lang == AppLanguage.NEPALI) "कुनै सेभ डेटा छैन" else "No saved progress"
+                            } else {
+                                "${slot.missionTitle} • HP ${slot.health}%"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = ColdMist
                         )
@@ -153,7 +163,7 @@ fun SaveLoadOverlay(
                                     modifier = Modifier.height(48.dp).testTag("save_slot_${slot.slotId}"),
                                     colors = ButtonDefaults.buttonColors(containerColor = EmberOrange, contentColor = ObsidianNight)
                                 ) {
-                                    Text("SAVE HERE")
+                                    Text(LocalizedText.saveBtn(lang))
                                 }
                             }
                             if (!slot.isEmpty) {
@@ -162,7 +172,7 @@ fun SaveLoadOverlay(
                                     modifier = Modifier.height(48.dp).testTag("load_slot_${slot.slotId}"),
                                     colors = ButtonDefaults.buttonColors(containerColor = IceAccent, contentColor = ObsidianNight)
                                 ) {
-                                    Text("LOAD")
+                                    Text(LocalizedText.loadBtn(lang))
                                 }
                             }
                         }
@@ -179,20 +189,37 @@ fun SettingsOverlay(
     onUpdate: ((GameSettings) -> GameSettings) -> Unit,
     onClose: () -> Unit
 ) {
-    OverlayBackdrop(title = "SETTINGS", onClose = onClose) {
+    val lang = settings.language
+    OverlayBackdrop(title = LocalizedText.settingsTitle(lang), onClose = onClose) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            SectionHeader("DIFFICULTY")
+            SectionHeader(LocalizedText.settingsLanguageSection(lang))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppLanguage.entries.forEach { option ->
+                    FilterChip(
+                        selected = settings.language == option,
+                        onClick = { onUpdate { it.copy(language = option) } },
+                        label = { Text(option.label) },
+                        modifier = Modifier.height(48.dp).testTag("settings_lang_${option.name.lowercase()}"),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = IceAccent.copy(alpha = 0.25f),
+                            selectedLabelColor = IceAccent
+                        )
+                    )
+                }
+            }
+
+            SectionHeader(LocalizedText.settingsGameplaySection(lang))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Difficulty.entries.forEach { diff ->
                     FilterChip(
                         selected = settings.difficulty == diff,
                         onClick = { onUpdate { it.copy(difficulty = diff) } },
-                        label = { Text(diff.label) },
+                        label = { Text(LocalizedText.difficultyLabel(diff, lang)) },
                         modifier = Modifier.height(48.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = EmberOrange.copy(alpha = 0.25f),
@@ -202,13 +229,13 @@ fun SettingsOverlay(
                 }
             }
 
-            SectionHeader("GRAPHICS & PERFORMANCE")
+            SectionHeader(LocalizedText.settingsGraphicsSection(lang))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GraphicsQuality.entries.forEach { q ->
                     FilterChip(
                         selected = settings.graphicsQuality == q,
                         onClick = { onUpdate { it.copy(graphicsQuality = q) } },
-                        label = { Text(q.label) },
+                        label = { Text(LocalizedText.graphicsQualityLabel(q, lang)) },
                         modifier = Modifier.height(48.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = IceAccent.copy(alpha = 0.25f),
@@ -217,58 +244,60 @@ fun SettingsOverlay(
                     )
                 }
             }
-            SettingSlider("Resolution Scale", settings.resolutionScale, 0.65f..1.0f, "${(settings.resolutionScale * 100).toInt()}%") { v ->
-                onUpdate { it.copy(resolutionScale = v) }
-            }
-            SettingSlider("Field of View (FOV)", settings.fieldOfView, 55f..88f, "${settings.fieldOfView.toInt()}°") { v ->
-                onUpdate { it.copy(fieldOfView = v) }
-            }
-            SettingSlider("Brightness", settings.brightness, 0.6f..1.5f, "${(settings.brightness * 100).toInt()}%") { v ->
-                onUpdate { it.copy(brightness = v) }
-            }
-            SettingToggle("Dynamic Lighting & Shadows", settings.shadowsEnabled) { v -> onUpdate { it.copy(shadowsEnabled = v) } }
-            SettingToggle("High Procedural Surface Detail", settings.textureDetailHigh) { v -> onUpdate { it.copy(textureDetailHigh = v) } }
-            SettingToggle("Anti-Aliasing Smoothing", settings.antiAliasing) { v -> onUpdate { it.copy(antiAliasing = v) } }
+            SettingSlider(
+                if (lang == AppLanguage.NEPALI) "रिजोल्युसन स्केल" else "Resolution Scale",
+                settings.resolutionScale, 0.65f..1.0f, "${(settings.resolutionScale * 100).toInt()}%"
+            ) { v -> onUpdate { it.copy(resolutionScale = v) } }
+            SettingSlider(
+                if (lang == AppLanguage.NEPALI) "दृश्य चौडाइ (FOV)" else "Field of View (FOV)",
+                settings.fieldOfView, 55f..88f, "${settings.fieldOfView.toInt()}°"
+            ) { v -> onUpdate { it.copy(fieldOfView = v) } }
+            SettingSlider(
+                LocalizedText.settingsBrightness(lang),
+                settings.brightness, 0.6f..1.5f, "${(settings.brightness * 100).toInt()}%"
+            ) { v -> onUpdate { it.copy(brightness = v) } }
+            SettingToggle(LocalizedText.settingsShadows(lang), settings.shadowsEnabled) { v -> onUpdate { it.copy(shadowsEnabled = v) } }
+            SettingToggle(
+                if (lang == AppLanguage.NEPALI) "उच्च सतह विवरण" else "High Procedural Surface Detail",
+                settings.textureDetailHigh
+            ) { v -> onUpdate { it.copy(textureDetailHigh = v) } }
+            SettingToggle(
+                if (lang == AppLanguage.NEPALI) "एन्टी-एलायजिङ स्मूथिङ" else "Anti-Aliasing Smoothing",
+                settings.antiAliasing
+            ) { v -> onUpdate { it.copy(antiAliasing = v) } }
 
-            SectionHeader("CONTROLS & COMFORT")
-            SettingSlider("Look Sensitivity", settings.lookSensitivity, 0.4f..2.2f, "${"%.1f".format(settings.lookSensitivity)}x") { v ->
-                onUpdate { it.copy(lookSensitivity = v) }
-            }
-            SettingToggle("Camera Shake (Fear & Roars)", settings.cameraShakeEnabled) { v -> onUpdate { it.copy(cameraShakeEnabled = v) } }
-            SettingToggle("First-Person Head Bob", settings.headBobEnabled) { v -> onUpdate { it.copy(headBobEnabled = v) } }
-            SettingToggle("Subtitles & Audio Captions", settings.subtitlesEnabled) { v -> onUpdate { it.copy(subtitlesEnabled = v) } }
-
-            SectionHeader("LANGUAGE & VOICE GUIDE")
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppLanguage.entries.forEach { lang ->
-                    FilterChip(
-                        selected = settings.language == lang,
-                        onClick = { onUpdate { it.copy(language = lang) } },
-                        label = { Text(lang.label) },
-                        modifier = Modifier.height(48.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = IceAccent.copy(alpha = 0.25f),
-                            selectedLabelColor = IceAccent
-                        )
-                    )
-                }
-            }
-            SettingToggle("Auto-Follow Trail Camera", settings.autoFollowCamera) { v ->
+            SectionHeader(LocalizedText.settingsControlsSection(lang))
+            SettingSlider(
+                LocalizedText.settingsSensitivity(lang),
+                settings.lookSensitivity, 0.4f..2.2f, "${"%.1f".format(settings.lookSensitivity)}x"
+            ) { v -> onUpdate { it.copy(lookSensitivity = v) } }
+            SettingToggle(LocalizedText.settingsAutoFollow(lang), settings.autoFollowCamera) { v ->
                 onUpdate { it.copy(autoFollowCamera = v) }
             }
-            SettingToggle("Atmospheric Himalayan Menu Music", settings.menuMusicEnabled) { v ->
+            SettingToggle(
+                if (lang == AppLanguage.NEPALI) "क्यामेरा कम्पन (डर र गर्जन)" else "Camera Shake (Fear & Roars)",
+                settings.cameraShakeEnabled
+            ) { v -> onUpdate { it.copy(cameraShakeEnabled = v) } }
+            SettingToggle(
+                if (lang == AppLanguage.NEPALI) "हिँडाइको हल्का चाल" else "First-Person Head Bob",
+                settings.headBobEnabled
+            ) { v -> onUpdate { it.copy(headBobEnabled = v) } }
+            SettingToggle(LocalizedText.settingsSubtitles(lang), settings.subtitlesEnabled) { v -> onUpdate { it.copy(subtitlesEnabled = v) } }
+
+            SectionHeader(LocalizedText.settingsAudioSection(lang))
+            SettingToggle(LocalizedText.settingsMenuMusic(lang), settings.menuMusicEnabled) { v ->
                 onUpdate { it.copy(menuMusicEnabled = v) }
             }
-            SettingToggle("Spoken Audio Voice Guidance", settings.voiceGuideEnabled) { v ->
+            SettingToggle(LocalizedText.settingsVoiceGuide(lang), settings.voiceGuideEnabled) { v ->
                 onUpdate { it.copy(voiceGuideEnabled = v) }
             }
-            SettingSlider("Master Volume", settings.masterVolume, 0f..1f, "${(settings.masterVolume * 100).toInt()}%") { v ->
+            SettingSlider(LocalizedText.settingsMasterVol(lang), settings.masterVolume, 0f..1f, "${(settings.masterVolume * 100).toInt()}%") { v ->
                 onUpdate { it.copy(masterVolume = v) }
             }
-            SettingSlider("Ambience & Himalayan Music", settings.musicVolume, 0f..1f, "${(settings.musicVolume * 100).toInt()}%") { v ->
+            SettingSlider(LocalizedText.settingsMusicVol(lang), settings.musicVolume, 0f..1f, "${(settings.musicVolume * 100).toInt()}%") { v ->
                 onUpdate { it.copy(musicVolume = v) }
             }
-            SettingSlider("Sound Effects & Yeti Roars", settings.sfxVolume, 0f..1f, "${(settings.sfxVolume * 100).toInt()}%") { v ->
+            SettingSlider(LocalizedText.settingsSfxVol(lang), settings.sfxVolume, 0f..1f, "${(settings.sfxVolume * 100).toInt()}%") { v ->
                 onUpdate { it.copy(sfxVolume = v) }
             }
 
@@ -326,43 +355,38 @@ private fun SettingToggle(label: String, checked: Boolean, onChange: (Boolean) -
 }
 
 @Composable
-fun HowToPlayOverlay(onClose: () -> Unit) {
-    OverlayBackdrop(title = "HOW TO SURVIVE", onClose = onClose) {
+fun HowToPlayOverlay(lang: AppLanguage, onClose: () -> Unit) {
+    OverlayBackdrop(title = LocalizedText.guideTitle(lang), onClose = onClose) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            GuideCard(
-                "CAMERA VIEWS, VOICE GUIDE & MOVABLE HUD",
-                "• Tap the VIEW button anytime (or press V) to switch between First-Person View, Third-Person Back View, and Front Face View (see your walking explorer's face).\n• Tap the VOICE GUIDE button anytime to hear spoken step-by-step directions telling you where to go and what to do.\n• Drag the top Guidance Card by its grip handle to move it anywhere on screen, or collapse it for an unobstructed view."
-            )
-            GuideCard(
-                "MOVEMENT & SURVIVAL CONTROLS",
-                "Touch: Drag the left joystick to walk; drag the right side to look around. Monitor HP, Stamina, Oxygen (O₂), Body Temperature, and Flashlight Battery. Rest or use Alpine Oxygen Canisters when O₂ runs low.\nKeyboard: W/A/S/D move, Shift sprint, Ctrl crouch, Space jump, E interact, F flashlight, V camera view, G voice guide, R recharge battery, Tab inventory, M map, Esc pause."
-            )
-            GuideCard(
-                "OUTSMARTING THE YETI AI",
-                "The Yeti hunts by sight, flashlight beams, and sound—it does not magically know your position. Turn OFF your flashlight and crouch behind rocks or tents to hide. Throw Cave Stones to lure it away. Lit campfires warm you and deter the beast."
-            )
-            GuideCard(
-                "REPAIRING THE RADIO & ESCAPING",
-                "1. Survive the sinkhole fall and recover your Flashlight & Backpack.\n2. Light the Abandoned Campfire and collect the Transceiver Coil.\n3. Explore the Ancient Cave Temple for the Iron Gate Key (and search WEST for a hidden sanctuary!).\n4. Salvage the Satellite Antenna in Yeti Territory, COMBINE the parts in your Inventory, unlock the Exit Gate, climb the Ice Cliff, and broadcast your rescue signal!"
-            )
-            GuideCard(
-                "EXPEDITION RADIO AI (HIGH THINKING)",
-                "Tap the Brain/Radio button anytime to consult Kathmandu Base Camp via Gemini AI. Switch to High Thinking to decode ancient carvings and deduce how to unlock all 4 endings."
-            )
+            LocalizedText.guideCards(lang).forEach { (title, body) ->
+                GuideCard(title, body)
+            }
         }
     }
 }
 
 @Composable
-fun EndingsArchiveOverlay(unlockedEndings: Set<EndingType>, onClose: () -> Unit) {
-    OverlayBackdrop(title = "ENDINGS ARCHIVE (${unlockedEndings.size}/4)", onClose = onClose) {
+fun EndingsArchiveOverlay(
+    unlockedEndings: Set<EndingType>,
+    lang: AppLanguage,
+    onClose: () -> Unit
+) {
+    OverlayBackdrop(
+        title = "${LocalizedText.endingsArchiveTitle(lang)} (${unlockedEndings.size}/4)",
+        onClose = onClose
+    ) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Text(
+                text = LocalizedText.endingsUnlockedCount(unlockedEndings.size, lang),
+                style = MaterialTheme.typography.labelMedium,
+                color = IceAccent
+            )
             EndingType.entries.forEach { ending ->
                 val unlocked = ending in unlockedEndings
                 Surface(
@@ -373,12 +397,18 @@ fun EndingsArchiveOverlay(unlockedEndings: Set<EndingType>, onClose: () -> Unit)
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = if (unlocked) ending.title else "ENDING ${ending.code}: UNDISCOVERED",
+                            text = if (unlocked) LocalizedText.endingTitle(ending, lang) else LocalizedText.endingLockedLabel(lang),
                             style = MaterialTheme.typography.titleMedium,
                             color = if (unlocked) VitalEmerald else MutedSteel
                         )
                         Text(
-                            text = if (unlocked) ending.epilogue else "Continue exploring the Forbidden Himalayas, collecting expedition records, and uncovering hidden chambers to unlock this ending.",
+                            text = if (unlocked) {
+                                LocalizedText.endingSummary(ending, lang)
+                            } else if (lang == AppLanguage.NEPALI) {
+                                "निषेधित हिमालय अन्वेषण जारी राख्नुहोस्, अभियान नोटहरू संकलन गर्नुहोस् र गोप्य कोठा पत्ता लगाउनुहोस्।"
+                            } else {
+                                "Continue exploring the Forbidden Himalayas, collecting expedition records, and uncovering hidden chambers to unlock this ending."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (unlocked) ColdMist else MutedSteel
                         )
@@ -390,19 +420,15 @@ fun EndingsArchiveOverlay(unlockedEndings: Set<EndingType>, onClose: () -> Unit)
 }
 
 @Composable
-fun CreditsOverlay(onClose: () -> Unit) {
-    OverlayBackdrop(title = "CREDITS", onClose = onClose) {
+fun CreditsOverlay(lang: AppLanguage, onClose: () -> Unit) {
+    OverlayBackdrop(title = LocalizedText.creditsTitle(lang), onClose = onClose) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             GuideCard(
-                "YETI — THE FORBIDDEN HIMALAYAS",
-                "A native Android 3D First-Person Survival Horror experience built with OpenGL ES real-time rendering, procedural spatial audio synthesis, 10-state sensory Yeti AI, Room local save persistence, and Jetpack Compose."
-            )
-            GuideCard(
-                "CORE SYSTEMS",
-                "• 9 Interconnected Himalayan & Subterranean Cave Zones\n• Procedural 3D Yeti Skeletal Animation & Stealth Detection\n• Dynamic Flashlight Spotlight, Campfire Lighting & Blizzard Particles\n• 7 Sequential Missions, Combinable Inventory & 4 Distinct Endings\n• Expedition Radio AI with High Thinking Lore & Tactical Channels"
+                if (lang == AppLanguage.NEPALI) "येती — निषेधित हिमालय" else "YETI — THE FORBIDDEN HIMALAYAS",
+                "${LocalizedText.creditsTagline(lang)}\n\n${LocalizedText.creditsBody(lang)}"
             )
         }
     }

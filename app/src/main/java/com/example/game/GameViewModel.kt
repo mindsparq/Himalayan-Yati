@@ -12,6 +12,7 @@ import com.example.data.PersistedGameSnapshot
 import com.example.data.SaveRepository
 import com.example.data.YetiDatabase
 import com.example.engine.AudioParams
+import com.example.engine.FootstepTerrain
 import com.example.engine.ProceduralAudioEngine
 import com.example.engine.RenderFrameState
 import com.example.engine.VoiceGuideEngine
@@ -44,7 +45,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = SaveRepository(YetiDatabase.getInstance(application).yetiDao())
     val audioEngine = ProceduralAudioEngine()
-    val voiceGuide = VoiceGuideEngine(application)
+    val voiceGuide = VoiceGuideEngine()
+    val voicePlaybackState = voiceGuide.playbackState
     val renderStateRef = AtomicReference(RenderFrameState())
 
     private val _uiState = MutableStateFlow(GameUiState())
@@ -89,6 +91,53 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var lowBatVoiceCooldown = 0f
     private var yetiVoiceCooldown = 0f
     private var manualLookCooldown = 0f
+    private var flareTimer = 0f
+    private var flareX = 0f
+    private var flareY = 0f
+    private var flareZ = 0f
+    private var flareFlashAlpha = 0f
+
+    // Real-Time Snow Deformation Footprints (deep prints gradually covered by swirling snow)
+    private val snowFootprints = ArrayList<SnowFootprint>(76)
+    private var nextFootRight = true
+
+    // Dynamic Himalayan Whiteout Blizzard Forecast Cycle
+    private var weatherCycleSec = 0f
+    private var lastAnnouncedWeatherPhase = BlizzardPhase.CLEAR
+    private var currentWeatherPhase = BlizzardPhase.CLEAR
+    private var currentBlizzardEtaSec = 36
+    private var currentWhiteoutIntensity = 0f
+    private var currentStormBearingDeg = -35f
+    private var currentWindSpeedKmh = 28
+
+    // Collectable Mountaineering Ice Axe swing & parry timers
+    private var iceAxeSwingTimer = 0f
+    private var iceAxeCooldown = 0f
+    private var iceAxeParryWindow = 0f
+    private var iceAxeFlashAlpha = 0f
+
+    // Emergency Blizzard Tent, Warm Sherpa Tea, Avalanches, Thin Lake Ice & Trail Tutorial
+    private var tentPitched = false
+    private var tentX = 0f
+    private var tentY = 0f
+    private var tentZ = 0f
+    private var tentYawRad = 0f
+    private var warmTeaBuffSec = 0f
+    private var teaBrewCooldown = 0f
+
+    private var avalancheCooldownSec = 26f
+    private var avalancheWarningSec = 0f
+    private var avalancheActiveSec = 0f
+    private var avalancheTotalActiveSec = 5.0f
+    private var avalancheHitApplied = false
+
+    private var thinIceStress = 0f
+    private var thinIceCrackCooldown = 0f
+
+    private var tutorialCameraOrLightUsed = false
+    private var tutorialRadarOrTentUsed = false
+    private var tutorialDismissed = false
+    private var tutorialStep = TrailTutorialStep.MOVE_LOOK
 
     init {
         viewModelScope.launch {
@@ -133,7 +182,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             4.5f
         )
         showSubtitle(LocalizedText.missionObjective(MissionId.M1_EXPEDITION, lang), 5.0f)
-        voiceGuide.speak(LocalizedText.introSpeech(lang), force = true)
+        if (_uiState.value.settings.voiceGuideEnabled) {
+            voiceGuide.speak(LocalizedText.introSpeech(lang), language = lang, force = true)
+        }
         startLoop()
     }
 
@@ -270,15 +321,126 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         updateSettings { it.copy(menuMusicEnabled = !it.menuMusicEnabled) }
     }
 
+    fun setDifficulty(difficulty: Difficulty) {
+        updateSettings { it.copy(difficulty = difficulty) }
+        audioEngine.triggerClick()
+    }
+
+    fun markTutorialRadarInspected() {
+        tutorialRadarOrTentUsed = true
+    }
+
+    fun dismissTutorial() {
+        tutorialDismissed = true
+        tutorialStep = TrailTutorialStep.COMPLETED
+        _uiState.update { it.copy(tutorialDismissed = true, tutorialStep = TrailTutorialStep.COMPLETED) }
+        audioEngine.triggerClick()
+    }
+
+    fun toggleBivouacTent() {
+        val st = _uiState.value
+        val lang = st.settings.language
+        if (st.isInCollapseCinematic) return
+        val hasTent = st.inventory.any { it.type == ItemType.BIVOUAC_TENT } || tentPitched
+        if (!hasTent) {
+            showToast(if (lang == AppLanguage.NEPALI) "तपाईंसँग आकस्मिक टेन्ट छैन!" else "No Emergency Tent in pack!")
+            return
+        }
+        tutorialRadarOrTentUsed = true
+        if (tentPitched) {
+            val dist = WorldData.dist2D(playerX, playerZ, tentX, tentZ)
+            if (dist <= 5.5f) {
+                tentPitched = false
+                audioEngine.triggerPickup()
+                showToast(if (lang == AppLanguage.NEPALI) "आकस्मिक टेन्ट झोलामा समेटियो।" else "Packed Emergency Blizzard Tent.")
+                _uiState.update { it.copy(tentPitched = false, insideTent = false) }
+                return
+            }
+        }
+        // Pitch right around the climber so they immediately get blizzard & avalanche shelter
+        val forwardX = sin(yawRad)
+        val forwardZ = -cos(yawRad)
+        val resolved = WorldData.resolveMovement(
+            playerX, playerY, playerZ,
+            playerX + forwardX * 0.65f, playerZ + forwardZ * 0.65f,
+            st.caveGateUnlocked, st.cliffClimbed
+        )
+        tentX = resolved.x
+        tentY = resolved.y
+        tentZ = resolved.z
+        tentYawRad = yawRad
+        tentPitched = true
+        audioEngine.triggerPickup()
+        showToast(
+            if (lang == AppLanguage.NEPALI) "हिमआँधी टेन्ट गाडियो! भित्र बस्नुहोस् — आँधी र हिमपहिरोबाट सुरक्षित!"
+            else "Emergency Tent pitched! Stay inside to warm up & block whiteouts/avalanches."
+        )
+        _uiState.update { it.copy(tentPitched = true, insideTent = true) }
+    }
+
+    fun brewSherpaTea() {
+        val st = _uiState.value
+        val lang = st.settings.language
+        if (!st.isNearFire) {
+            showToast(if (lang == AppLanguage.NEPALI) "चिया पकाउन बलेको आगो नजिक जानुहोस्!" else "Stand near a lit campfire to brew Sherpa Tea!")
+            return
+        }
+        if (teaBrewCooldown > 0f) {
+            showToast(if (lang == AppLanguage.NEPALI) "चिया उम्लिँदैछ..." else "Brewing kettle cooling...")
+            return
+        }
+        val currentTea = st.inventory.firstOrNull { it.type == ItemType.WARM_TEA }?.quantity ?: 0
+        if (currentTea >= 3) {
+            showToast(if (lang == AppLanguage.NEPALI) "तपाईंको थर्मस भरिइसकेको छ (३/३ चिया)!" else "Thermos full (3/3 Warm Sherpa Tea)!")
+            return
+        }
+        teaBrewCooldown = 4.0f
+        addItem(ItemType.WARM_TEA, 1)
+        audioEngine.triggerTeaBrewOrSip()
+        showToast(
+            if (lang == AppLanguage.NEPALI) "तातो शेर्पा चिया तयार भयो (+१)! चिसोमा पिउन बेल्टमा थिच्नुहोस्।"
+            else "Brewed steaming Sherpa Tea (+1)! Sip from your belt to restore warmth."
+        )
+    }
+
+    fun drinkWarmTea() {
+        val st = _uiState.value
+        val lang = st.settings.language
+        val qty = st.inventory.firstOrNull { it.type == ItemType.WARM_TEA }?.quantity ?: 0
+        if (qty <= 0) {
+            if (st.isNearFire) {
+                brewSherpaTea()
+            } else {
+                showToast(if (lang == AppLanguage.NEPALI) "चिया सकियो! आगो नजिक गएर शेर्पा चिया पकाउनुहोस्।" else "No Sherpa Tea left! Brew more at a lit campfire.")
+            }
+            return
+        }
+        consumeItem(ItemType.WARM_TEA, 1)
+        warmTeaBuffSec = 25f
+        audioEngine.triggerTeaBrewOrSip()
+        _uiState.update {
+            it.copy(
+                bodyTempC = (it.bodyTempC + 2.6f).coerceAtMost(37.2f),
+                stamina = (it.stamina + 50f).coerceAtMost(100f),
+                health = (it.health + 18f).coerceAtMost(100f),
+                warmTeaBuffSec = warmTeaBuffSec
+            )
+        }
+        showToast(
+            if (lang == AppLanguage.NEPALI) "तातो शेर्पा चिया पियो (+२.६°C न्यानो, २५ से. चिसो सुरक्षा)!"
+            else "Sipped Warm Sherpa Tea (+2.6°C Warmth, 25s Cold Shield)!"
+        )
+    }
+
     fun toggleLanguage() {
         val nextLang = _uiState.value.settings.language.toggle()
+        voiceGuide.stopSpeaking()
         updateSettings { it.copy(language = nextLang) }
+        audioEngine.triggerClick()
         if (nextLang == AppLanguage.NEPALI) {
             showToast("भाषा: नेपाली")
-            voiceGuide.speak("नेपाली भाषा र अडियो निर्देशन सक्रिय गरियो।", force = true)
         } else {
             showToast("Language: English")
-            voiceGuide.speak("English voice guidance enabled.", force = true)
         }
     }
 
@@ -288,11 +450,31 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val lang = _uiState.value.settings.language
         if (!nextEnabled) {
             voiceGuide.stopSpeaking()
-            showToast(if (lang == AppLanguage.NEPALI) "अडियो निर्देशन बन्द" else "Voice Guide muted")
+            showToast(if (lang == AppLanguage.NEPALI) "भ्वाइस निर्देशन बन्द" else "Voice Guide muted")
         } else {
-            showToast(if (lang == AppLanguage.NEPALI) "अडियो निर्देशन चालु" else "Voice Guide ON")
-            speakCurrentGuidance(force = true)
+            showToast(if (lang == AppLanguage.NEPALI) "स्टुडियो भ्वाइस चालु" else "Studio Voice ON")
         }
+    }
+
+    fun speakRadioMessage(messageId: Long, text: String, language: AppLanguage) {
+        val cur = voiceGuide.playbackState.value
+        val samePlaying = (cur is com.example.engine.VoicePlaybackState.Playing && cur.messageId == messageId) ||
+            (cur is com.example.engine.VoicePlaybackState.Generating && cur.messageId == messageId)
+        if (samePlaying) {
+            voiceGuide.stopSpeaking()
+        } else {
+            voiceGuide.speak(
+                text = text,
+                language = language,
+                force = true,
+                messageId = messageId,
+                bypassEnabledCheck = true
+            )
+        }
+    }
+
+    fun stopVoicePlayback() {
+        voiceGuide.stopSpeaking()
     }
 
     fun cycleCameraMode() {
@@ -300,14 +482,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setCameraMode(mode: CameraMode) {
+        tutorialCameraOrLightUsed = true
         val lang = _uiState.value.settings.language
         _uiState.update { it.copy(cameraMode = mode) }
-        val label = LocalizedText.cameraFull(mode, lang)
-        showToast(label)
-        voiceGuide.speak(
-            if (lang == AppLanguage.NEPALI) "$label मा बदलियो।" else "Switched to $label.",
-            force = true
-        )
+        audioEngine.triggerClick()
+        showToast(LocalizedText.cameraFull(mode, lang))
     }
 
     fun useOxygenQuick() {
@@ -366,7 +545,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         showSubtitle(spoken, 5.2f)
-        voiceGuide.speak(spoken, force = force)
+        voiceGuide.speak(spoken, language = lang, force = force, bypassEnabledCheck = force)
     }
 
     private fun syncMenuAudio() {
@@ -403,6 +582,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             showToast("Find your dropped flashlight first!")
             return
         }
+        tutorialCameraOrLightUsed = true
         if (st.flashlightBattery <= 0.5f && !st.flashlightOn) {
             showToast("Flashlight battery depleted — recharge in Inventory")
             return
@@ -432,9 +612,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun throwDistractionStone() {
         val st = _uiState.value
         if (st.isPaused || st.screen != AppScreen.PLAYING) return
+        val lang = st.settings.language
         val hasStone = st.inventory.any { it.type == ItemType.DISTRACTION_STONE && it.quantity > 0 }
         if (!hasStone) {
-            showToast("No Cave Stones to throw")
+            showToast(if (lang == AppLanguage.NEPALI) "फ्याँक्ने गुफाको ढुङ्गा छैन" else "No Cave Stones to throw")
             return
         }
         consumeItem(ItemType.DISTRACTION_STONE, 1)
@@ -442,12 +623,130 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val impactZ = (playerZ - cos(yawRad) * 11f).coerceIn(-248f, -56f)
         audioEngine.triggerRockHit()
         yetiAI.notifySound(SoundStimulus(impactX, impactZ, loudnessRadius = 38f, priority = 2), st.settings.difficulty)
-        showToast("Threw Cave Stone — Yeti distracted!")
-        showSubtitle("A sharp echo bounces off the cavern wall...", 3.0f)
+        showToast(if (lang == AppLanguage.NEPALI) "ढुङ्गा फ्याँकियो — येतीको ध्यान मोडियो!" else "Threw Cave Stone — Yeti distracted!")
+        showSubtitle(
+            if (lang == AppLanguage.NEPALI) "गुफाको भित्तामा तेज आवाज गुन्जियो..."
+            else "A sharp echo bounces off the cavern wall...",
+            3.0f
+        )
+    }
+
+    fun igniteEmergencyFlare() {
+        val st = _uiState.value
+        if (st.isPaused || st.screen != AppScreen.PLAYING || collapseTimer > 0f) return
+        val lang = st.settings.language
+        val hasFlare = st.inventory.any { it.type == ItemType.EMERGENCY_FLARE && it.quantity > 0 }
+        if (!hasFlare) {
+            showToast(if (lang == AppLanguage.NEPALI) "आकस्मिक फ्लेयर बाँकी छैन" else "No Emergency Flares left")
+            return
+        }
+        consumeItem(ItemType.EMERGENCY_FLARE, 1)
+        val fx = playerX + sin(yawRad) * 1.8f
+        val fz = playerZ - cos(yawRad) * 1.8f
+        val resolved = WorldData.resolveMovement(playerX, playerY, playerZ, fx, fz, st.caveGateUnlocked, st.cliffClimbed)
+        flareX = resolved.x
+        flareY = resolved.y
+        flareZ = resolved.z
+        flareTimer = 7.5f
+        flareFlashAlpha = 0.72f
+        audioEngine.triggerFlare()
+        vibrateHazard(140L)
+
+        val stunned = yetiAI.stunByFlare(flareX, flareZ)
+        _uiState.update {
+            it.copy(
+                bodyTempC = (it.bodyTempC + 0.8f).coerceAtMost(37.2f),
+                fearLevel = (it.fearLevel - 35f).coerceAtLeast(0f),
+                flareActiveRemainingSec = flareTimer,
+                flareFlashAlpha = flareFlashAlpha
+            )
+        }
+        if (stunned) {
+            vibrateHazard(240L)
+            showCinematicBanner(
+                if (lang == AppLanguage.NEPALI) "येती फ्लेयरले अन्धो भयो!" else "YETI BLINDED BY FLARE!",
+                if (lang == AppLanguage.NEPALI) "६ सेकेन्ड छ — तुरुन्तै सुरक्षित ठाउँमा भाग्नुहोस्!" else "6 seconds — sprint past or hide while it recoils!",
+                3.4f
+            )
+            showToast(if (lang == AppLanguage.NEPALI) "फ्लेयरले येतीलाई अन्धो बनायो!" else "Yeti stunned for 6s — run!")
+        } else {
+            showToast(if (lang == AppLanguage.NEPALI) "रातो फ्लेयर बल्यो — बाटो उज्यालो भयो!" else "Emergency Flare ignited (+Warmth & Light)")
+        }
+    }
+
+    fun useBestMedkitQuick() {
+        val st = _uiState.value
+        val lang = st.settings.language
+        when {
+            st.inventory.any { it.type == ItemType.MED_SUPPLIES && it.quantity > 0 } ->
+                useInventoryItem(ItemType.MED_SUPPLIES)
+            st.inventory.any { it.type == ItemType.FIRST_AID && it.quantity > 0 } ->
+                useInventoryItem(ItemType.FIRST_AID)
+            st.inventory.any { it.type == ItemType.RATION_FOOD && it.quantity > 0 } ->
+                useInventoryItem(ItemType.RATION_FOOD)
+            else ->
+                showToast(if (lang == AppLanguage.NEPALI) "झोलामा औषधि वा खानेकुरा छैन" else "No Medkits or Rations in backpack")
+        }
+    }
+
+    fun useIceAxe() {
+        val st = _uiState.value
+        val lang = st.settings.language
+        if (!st.hasIceAxe && st.inventory.none { it.type == ItemType.ICE_AXE }) {
+            showToast(
+                if (lang == AppLanguage.NEPALI) "पहिले हिउँको बाटो वा बरफ सुरुङबाट आइस बन्चरो संकलन गर्नुहोस्"
+                else "Find the Mountaineering Ice Axe on the Snowstorm ridge or Ice Tunnel first"
+            )
+            return
+        }
+        // If standing right beside a sheer ice wall or exit ice cliff, climb immediately!
+        val nearbyObj = st.nearbyInteractableId?.let { id -> WorldData.interactables.firstOrNull { it.id == id } }
+        if (nearbyObj != null && (nearbyObj.kind == InteractableKind.CLIMB_ICE_WALL || nearbyObj.kind == InteractableKind.CLIMB_CLIFF)) {
+            interactWithNearby()
+            return
+        }
+        if (iceAxeCooldown > 0.05f) return
+        if (st.stamina < 10f) {
+            showToast(if (lang == AppLanguage.NEPALI) "बन्चरो चलाउन शक्ति (Stamina) कम छ!" else "Too exhausted to swing Ice Axe!")
+            return
+        }
+
+        iceAxeSwingTimer = 0.42f
+        iceAxeCooldown = 1.45f
+        iceAxeParryWindow = 0.48f
+        _uiState.update { it.copy(stamina = (it.stamina - 10f).coerceAtLeast(0f)) }
+
+        val parried = yetiAI.parryWithIceAxe(playerX, playerZ)
+        if (parried) {
+            iceAxeFlashAlpha = 0.85f
+            audioEngine.triggerIceAxeStrike(hitSolid = true)
+            audioEngine.triggerRoar()
+            vibrateHazard(260L)
+            _uiState.update {
+                it.copy(
+                    fearLevel = (it.fearLevel - 28f).coerceAtLeast(0f),
+                    iceAxeSwingFlashAlpha = iceAxeFlashAlpha
+                )
+            }
+            showCinematicBanner(
+                if (lang == AppLanguage.NEPALI) "येतीको आक्रमण रोकियो!" else "YETI AMBUSH PARRIED!",
+                if (lang == AppLanguage.NEPALI) "आइस बन्चरोले येतीलाई पछाडि धकेल्यो — ३.८ सेकेन्डमा भाग्नुहोस्!" else "Steel ice pick drove the Yeti back! Sprint away while it staggers!",
+                3.2f
+            )
+            showToast(if (lang == AppLanguage.NEPALI) "आइस बन्चरोले येतीलाई चोट पुर्‍यायो!" else "Ice Axe parry staggered the Yeti!")
+        } else {
+            audioEngine.triggerIceAxeStrike(hitSolid = false)
+            yetiAI.notifySound(SoundStimulus(playerX, playerZ, 9f), st.settings.difficulty)
+            showToast(
+                if (lang == AppLanguage.NEPALI) "बन्चरो तयार छ — येती नजिक आउँदा वा बरफ भित्तामा प्रयोग गर्नुहोस्"
+                else "Ice Axe swung — use near sheer ice walls or to parry Yeti ambushes"
+            )
+        }
     }
 
     fun interactWithNearby() {
         val st = _uiState.value
+        val lang = st.settings.language
         val id = st.nearbyInteractableId ?: return
         val obj = WorldData.interactables.firstOrNull { it.id == id } ?: return
 
@@ -475,6 +774,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update { it.copy(collectedInteractables = it.collectedInteractables + obj.id) }
                     showToast("Recovered Backpack, Rope, Broken Radio & First-Aid Kit!")
                     checkMission3Completion()
+                } else if (type == ItemType.ICE_AXE) {
+                    addItem(ItemType.ICE_AXE, 1)
+                    audioEngine.triggerIceAxeStrike(hitSolid = true)
+                    _uiState.update {
+                        it.copy(
+                            hasIceAxe = true,
+                            collectedInteractables = it.collectedInteractables + "item_ice_axe_ridge" + "item_ice_axe_tunnel"
+                        )
+                    }
+                    showCinematicBanner(
+                        if (lang == AppLanguage.NEPALI) "हिमाली आइस बन्चरो प्राप्त!" else "MOUNTAINEERING ICE AXE ACQUIRED",
+                        if (lang == AppLanguage.NEPALI) "ठाडो बरफको भित्ता चढ्नुहोस् र येतीको आकस्मिक आक्रमण रोक्नुहोस्!" else "Scale sheer ice walls and parry sudden Yeti ambushes from your survival belt!",
+                        4.2f
+                    )
+                    showToast(
+                        if (lang == AppLanguage.NEPALI) "आइस बन्चरो झोला र बेल्टमा थपियो!"
+                        else "Ice Axe equipped — ready for sheer ice walls & Yeti defense!"
+                    )
                 } else {
                     addItem(type, obj.itemQuantity)
                     _uiState.update { it.copy(collectedInteractables = it.collectedInteractables + obj.id) }
@@ -519,7 +836,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(litCampfires = it.litCampfires + obj.id) }
                 showToast("Campfire ignited! Stay close to recover warmth & O₂.")
                 showSubtitle("Warmth radiates through the freezing cavern. The Yeti dislikes open flames.", 4.5f)
-                voiceGuide.speak("Campfire lit. Stay nearby to restore your body temperature and oxygen. Now search the eastern tents for the transceiver coil.", force = true)
                 saveToSlot(0, silent = true)
             }
 
@@ -589,13 +905,62 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 saveToSlot(0, silent = true)
             }
 
-            InteractableKind.CLIMB_CLIFF -> {
-                val hasRope = st.inventory.any { it.type == ItemType.CLIMBING_ROPE }
-                if (!hasRope) {
-                    showToast("Need Climbing Rope (from your Expedition Backpack)!")
+            InteractableKind.CLIMB_ICE_WALL -> {
+                val hasAxe = st.hasIceAxe || st.inventory.any { it.type == ItemType.ICE_AXE }
+                if (!hasAxe) {
+                    showToast(
+                        if (lang == AppLanguage.NEPALI) "यो ठाडो बरफ भित्ता चढ्न हिमाली आइस बन्चरो चाहिन्छ!"
+                        else "Requires Mountaineering Ice Axe to scale sheer glacial ice!"
+                    )
                     return
                 }
-                audioEngine.triggerPickup()
+                iceAxeSwingTimer = 0.48f
+                iceAxeFlashAlpha = 0.45f
+                audioEngine.triggerIceAxeStrike(hitSolid = true)
+                vibrateHazard(160L)
+                when (obj.id) {
+                    "ice_wall_lake_west" -> {
+                        playerX = -12.2f
+                        playerY = 0f
+                        playerZ = -162.5f
+                        showCinematicBanner(
+                            if (lang == AppLanguage.NEPALI) "बरफको भित्ता पार गरियो!" else "SCALED GLACIAL ICE WALL",
+                            if (lang == AppLanguage.NEPALI) "आइस बन्चरोले येतीको पुल छल्दै सुरक्षित पश्चिमी किनारामा पुगियो।" else "Ice Axe anchored cleanly — bypassed the exposed lake bridge!",
+                            3.6f
+                        )
+                    }
+                    "ice_wall_yeti_bypass" -> {
+                        playerX = 12.2f
+                        playerY = 0f
+                        playerZ = -242.5f
+                        showCinematicBanner(
+                            if (lang == AppLanguage.NEPALI) "येतीको इलाका बाइपास!" else "SCALED EASTERN ICE RIDGE",
+                            if (lang == AppLanguage.NEPALI) "आइस बन्चरोले ठाडो बरफ चढ्दै गुफाको निकास ढोका नजिक पुगियो।" else "Anchored up the sheer ice face toward the exit gate!",
+                            3.6f
+                        )
+                    }
+                }
+                _uiState.update { it.copy(stamina = (it.stamina - 14f).coerceAtLeast(10f)) }
+                saveToSlot(0, silent = true)
+            }
+
+            InteractableKind.CLIMB_CLIFF -> {
+                val hasRope = st.inventory.any { it.type == ItemType.CLIMBING_ROPE }
+                val hasAxe = st.hasIceAxe || st.inventory.any { it.type == ItemType.ICE_AXE }
+                if (!hasRope && !hasAxe) {
+                    showToast(
+                        if (lang == AppLanguage.NEPALI) "चढ्नको लागि आइस बन्चरो वा पर्वतारोहण डोरी चाहिन्छ!"
+                        else "Need Mountaineering Ice Axe or Climbing Rope to climb the sheer cliff!"
+                    )
+                    return
+                }
+                if (hasAxe) {
+                    iceAxeSwingTimer = 0.50f
+                    audioEngine.triggerIceAxeStrike(hitSolid = true)
+                } else {
+                    audioEngine.triggerPickup()
+                }
+                vibrateHazard(180L)
                 playerX = 0f
                 playerY = 6.6f
                 playerZ = -265.5f
@@ -605,8 +970,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         collectedInteractables = it.collectedInteractables + obj.id
                     )
                 }
-                showCinematicBanner("ASCENDED TO RESCUE OVERLOOK", "Reach the Radio Relay Tower and transmit your rescue beacon!", 4.5f)
-                showSubtitle("Made it up the ice wall! Now reach the relay mast and signal Lukla Rescue!", 4.5f)
+                showCinematicBanner(
+                    if (lang == AppLanguage.NEPALI) "उद्धार शिखरमा पुगियो!" else "ASCENDED TO RESCUE OVERLOOK",
+                    if (lang == AppLanguage.NEPALI) "रेडियो टावरमा पुगेर उद्धार संकेत पठाउनुहोस्!" else "Reach the Radio Relay Tower and transmit your rescue beacon!",
+                    4.5f
+                )
+                showSubtitle("Made it up the sheer ice wall! Now reach the relay mast and signal Lukla Rescue!", 4.5f)
                 saveToSlot(0, silent = true)
             }
 
@@ -717,11 +1086,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 audioEngine.triggerPickup()
                 showToast("Inhaled Alpine Oxygen (+55% O₂, +20 Stamina)")
-                voiceGuide.speak("Oxygen restored. Keep moving carefully.", force = false)
             }
             ItemType.DISTRACTION_STONE -> {
                 closeOverlay()
                 throwDistractionStone()
+            }
+            ItemType.EMERGENCY_FLARE -> {
+                closeOverlay()
+                igniteEmergencyFlare()
+            }
+            ItemType.ICE_AXE -> {
+                closeOverlay()
+                useIceAxe()
+            }
+            ItemType.BIVOUAC_TENT -> {
+                closeOverlay()
+                toggleBivouacTent()
+            }
+            ItemType.WARM_TEA -> {
+                closeOverlay()
+                drinkWarmTea()
             }
             else -> showToast("${type.displayName} is equipped or used automatically when interacting.")
         }
@@ -774,7 +1158,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             Stealth Status: ${if (st.isHiding) "Hiding in alcove" else if (st.isCrouching) "Crouching" else "Standing"} | Near Campfire: ${st.isNearFire}
             Yeti Threat Sensor: State=${st.yetiState.label}, Distance=${if (st.yetiDistance > 100f) "Out of range" else "${st.yetiDistance.toInt()}m"}
             Inventory: $invSummary
-            Discovered Areas: ${st.discoveredAreas.size}/9 | Notes Collected: ${st.collectedNotes.size}/6 | Secret Chamber: ${st.secretChamberFound} | Radio Restored: ${st.radioRestored}
+            Discovered Areas: ${st.discoveredAreas.size}/9 | Notes & Journals Collected: ${st.collectedNotes.size}/${WorldData.loreNotes.size} | Secret Chamber: ${st.secretChamberFound} | Radio Restored: ${st.radioRestored}
             Notes Excerpts: ${notesSummary.ifBlank { "None collected yet" }}
         """.trimIndent()
     }
@@ -802,8 +1186,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             "Enormous clawed footprints lead into the cavern. Turn OFF your flashlight and crouch behind cover!",
             5.5f
         )
+        val lang = _uiState.value.settings.language
         showSubtitle("God... look down the tunnel! That silhouette—it's real! Keep your light OFF and crouch!", 6.0f)
-        voiceGuide.speak("The Yeti is ahead in the tunnel! Turn off your flashlight, tap crouch, and move quietly toward the abandoned camp.", force = true)
+        if (_uiState.value.settings.voiceGuideEnabled) {
+            voiceGuide.speak(LocalizedText.firstYetiSpeech(lang), language = lang, force = true)
+        }
         advanceMission(MissionId.M5_SURVIVE)
         saveToSlot(0, silent = true)
     }
@@ -911,6 +1298,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         firstEncounterTriggered = false
         flashlightFlickerTimer = 0f
         manualLookCooldown = 0f
+        flareTimer = 0f
+        flareFlashAlpha = 0f
+        snowFootprints.clear()
+        nextFootRight = true
+        weatherCycleSec = 4f
+        lastAnnouncedWeatherPhase = BlizzardPhase.CLEAR
+        currentWeatherPhase = BlizzardPhase.CLEAR
+        currentBlizzardEtaSec = 36
+        currentWhiteoutIntensity = 0f
+        currentStormBearingDeg = -35f
+        currentWindSpeedKmh = 28
+        iceAxeSwingTimer = 0f
+        iceAxeCooldown = 0f
+        iceAxeParryWindow = 0f
+        iceAxeFlashAlpha = 0f
+        tentPitched = false
+        warmTeaBuffSec = 0f
+        teaBrewCooldown = 0f
+        avalancheCooldownSec = 26f
+        avalancheWarningSec = 0f
+        avalancheActiveSec = 0f
+        avalancheHitApplied = false
+        thinIceStress = 0f
+        thinIceCrackCooldown = 0f
+        tutorialCameraOrLightUsed = false
+        tutorialRadarOrTentUsed = false
+        tutorialDismissed = false
+        tutorialStep = TrailTutorialStep.MOVE_LOOK
         crouchToggled = false
         playTimeSeconds = 0L
         clearInputs()
@@ -921,6 +1336,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             InventoryEntry(ItemType.BROKEN_RADIO, 1),
             InventoryEntry(ItemType.BACKPACK, 1),
             InventoryEntry(ItemType.CLIMBING_ROPE, 1),
+            InventoryEntry(ItemType.BIVOUAC_TENT, 1),
+            InventoryEntry(ItemType.WARM_TEA, 1),
+            InventoryEntry(ItemType.EMERGENCY_FLARE, 2),
             InventoryEntry(ItemType.FIRST_AID, 1),
             InventoryEntry(ItemType.WATER_BOTTLE, 1),
             InventoryEntry(ItemType.OXYGEN_CANISTER, 1),
@@ -953,6 +1371,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 playerYawDeg = 0f,
                 yetiState = YetiState.SLEEPING,
                 yetiDistance = 999f,
+                yetiRelativeAngleDeg = 0f,
+                ambushWarningLevel = 0f,
+                flareActiveRemainingSec = 0f,
+                flareFlashAlpha = 0f,
+                weatherPhase = BlizzardPhase.CLEAR,
+                blizzardEtaSec = 36,
+                whiteoutIntensity = 0f,
+                stormBearingDeg = -35f,
+                windSpeedKmh = 28,
+                hasIceAxe = false,
+                iceAxeCooldownSec = 0f,
+                iceAxeSwingFlashAlpha = 0f,
+                avalancheWarningSec = 0f,
+                avalancheActiveIntensity = 0f,
+                thinIceStress = 0f,
+                yetiTrackingFootprints = false,
+                tentPitched = false,
+                insideTent = false,
+                warmTeaBuffSec = 0f,
+                canBrewTea = false,
+                tutorialStep = TrailTutorialStep.MOVE_LOOK,
+                tutorialDismissed = false,
                 nearbyPrompt = null,
                 nearbyInteractableId = null,
                 isInCollapseCinematic = false,
@@ -1022,12 +1462,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         rollRad = 0f
         collapseTriggered = snap.collapseTriggered
         collapseTimer = 0f
+        flareTimer = 0f
+        flareFlashAlpha = 0f
+        snowFootprints.clear()
+        iceAxeSwingTimer = 0f
+        iceAxeCooldown = 0f
+        iceAxeParryWindow = 0f
+        iceAxeFlashAlpha = 0f
+        tentPitched = false
+        warmTeaBuffSec = 0f
+        teaBrewCooldown = 0f
+        avalancheWarningSec = 0f
+        avalancheActiveSec = 0f
+        thinIceStress = 0f
+        tutorialDismissed = true
+        tutorialStep = TrailTutorialStep.COMPLETED
         firstEncounterTriggered = snap.firstEncounterTriggered
         playTimeSeconds = snap.playTimeSeconds
         yetiAI.restore(snap.yetiX, snap.yetiZ, snap.yetiState)
 
         val notes = snap.collectedNoteIds.mapNotNull { WorldData.getNoteById(it) }
         val discovered = snap.discoveredAreaIndices.map { AreaId.fromIndex(it) }.toSet()
+        val hasIceAxeRestored = snap.inventory.any { it.type == ItemType.ICE_AXE }
         _uiState.update {
             it.copy(
                 health = snap.health,
@@ -1037,6 +1493,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 flashlightBattery = snap.flashlightBattery,
                 flashlightOn = snap.flashlightOn,
                 hasFlashlight = snap.hasFlashlight,
+                hasIceAxe = hasIceAxeRestored,
+                iceAxeCooldownSec = 0f,
+                iceAxeSwingFlashAlpha = 0f,
                 fearLevel = snap.fearLevel,
                 currentArea = AreaId.fromIndex(snap.areaIndex),
                 discoveredAreas = discovered,
@@ -1137,7 +1596,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 4.2f
             )
             showSubtitle(LocalizedText.earlyTrailScareBody(lang), 5.0f)
-            voiceGuide.speak(LocalizedText.earlyTrailScareSpeech(lang), force = true)
+            if (st.settings.voiceGuideEnabled) {
+                voiceGuide.speak(LocalizedText.earlyTrailScareSpeech(lang), language = lang, force = true)
+            }
         }
 
         // Trigger ground collapse when player reaches snow-bridge inside Cave Entrance (Z <= -45.5)
@@ -1222,14 +1683,36 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 playerY = resolved.y
             }
 
-            // Head bob & footstep audio + Yeti sound stimulus
+            // Head bob & terrain/speed-modulated footstep audio + Yeti sound stimulus
             headBobPhase += dt * (if (wantSprint) 14.5f else if (crouchToggled) 6.5f else 10.2f)
             stepAccum += actualDist
-            val stepThreshold = if (wantSprint) 1.55f else 1.95f
+            val stepThreshold = when {
+                wantSprint -> 1.48f
+                crouchToggled -> 2.15f
+                else -> 1.88f
+            }
             if (stepAccum >= stepThreshold && isGrounded) {
                 stepAccum = 0f
-                val onSnow = st.currentArea.isOutdoor
-                audioEngine.triggerPlayerStep(onSnow)
+                val stepTerrain = terrainForArea(st.currentArea, playerY)
+                val stepSpeedRatio = (if (wantSprint) 1.32f else if (crouchToggled) 0.45f else 0.85f) * (0.65f + 0.35f * moveLen)
+                val stepIntensity = when {
+                    wantSprint -> 1.24f
+                    crouchToggled -> 0.42f
+                    else -> 0.82f
+                } * (0.70f + 0.30f * moveLen)
+                audioEngine.triggerPlayerStep(
+                    terrain = stepTerrain,
+                    intensity = stepIntensity,
+                    speedRatio = stepSpeedRatio
+                )
+                if (stepTerrain == FootstepTerrain.DEEP_SNOW || !st.currentArea.isOutdoor) {
+                    val printDepth = when {
+                        wantSprint -> 1.28f
+                        crouchToggled -> 0.70f
+                        else -> 1.0f
+                    }
+                    recordSnowFootprint(playerX, playerY, playerZ, yawRad, printDepth)
+                }
                 val noiseRadius = when {
                     wantSprint -> 26f
                     crouchToggled -> 3.5f
@@ -1254,7 +1737,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 playerY = groundY
                 playerVy = 0f
                 isGrounded = true
-                audioEngine.triggerPlayerStep(st.currentArea.isOutdoor)
+                val landTerrain = terrainForArea(st.currentArea, playerY)
+                audioEngine.triggerPlayerStep(
+                    terrain = landTerrain,
+                    intensity = 1.35f,
+                    speedRatio = 1.25f
+                )
+                if (landTerrain == FootstepTerrain.DEEP_SNOW || st.currentArea == AreaId.ICE_TUNNEL) {
+                    recordSnowFootprint(playerX, playerY, playerZ, yawRad, depth = 1.35f)
+                }
             }
         }
 
@@ -1264,25 +1755,43 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         var mission = st.currentMission
         if (area !in discovered) {
             discovered = discovered + area
-            showCinematicBanner(area.title.uppercase(), area.subtitle, 3.6f)
-            voiceGuide.speak("Entered ${area.title}.", force = false)
+            val lang = st.settings.language
+            showCinematicBanner(LocalizedText.areaTitle(area, lang).uppercase(), area.subtitle, 3.6f)
             if (area == AreaId.COLLAPSED_ENTRANCE && mission.number < 2) {
                 mission = MissionId.M2_THE_FALL
-                voiceGuide.speak("You reached the cave mouth! Walk forward across the snow bridge into shelter.", force = true)
+                showSubtitle(LocalizedText.missionObjective(mission, lang), 4.2f)
             } else if (area == AreaId.ABANDONED_CAMP) {
                 yetiAI.activateHunting()
                 if (mission.number < 5) mission = MissionId.M5_SURVIVE
-                voiceGuide.speak("You reached the Abandoned Explorer Camp. Light the campfire ahead to warm up, and watch for the Yeti.", force = true)
+                showSubtitle(LocalizedText.missionObjective(mission, lang), 4.5f)
             } else if (area == AreaId.UNDERGROUND_LAKE && mission.number < 6) {
                 mission = MissionId.M6_THE_SECRET
-                voiceGuide.speak("Stay quiet across the Underground Lake and continue north to the Ancient Temple.", force = true)
-            } else if (area == AreaId.ANCIENT_TEMPLE) {
-                voiceGuide.speak("Ancient Cave Temple ahead. Inspect the murals and collect the Iron Key on the east altar.", force = true)
-            } else if (area == AreaId.YETI_TERRITORY) {
-                voiceGuide.speak("Entering Yeti Territory. Crouch and turn off your light while retrieving the Satellite Antenna.", force = true)
+                showSubtitle(LocalizedText.missionObjective(mission, lang), 4.5f)
             }
             saveToSlot(0, silent = true)
         }
+
+        // 3b. Update Himalayan Whiteout Blizzard Forecast Cycle & Snowfall Footprint Burial
+        updateWeatherCycle(dt, area, st.settings.language)
+        if (snowFootprints.isNotEmpty()) {
+            val fillRate = (if (area.isOutdoor) 0.032f else 0.011f) * (1f + currentWhiteoutIntensity * 3.8f)
+            val iter = snowFootprints.listIterator()
+            while (iter.hasNext()) {
+                val fp = iter.next()
+                val nextFill = fp.snowFill + fillRate * dt
+                if (nextFill >= 1f) {
+                    iter.remove()
+                } else {
+                    iter.set(fp.copy(snowFill = nextFill))
+                }
+            }
+        }
+
+        // 3c. Ice Axe Swing, Cooldown & Parry Window Decay
+        if (iceAxeSwingTimer > 0f) iceAxeSwingTimer = (iceAxeSwingTimer - dt).coerceAtLeast(0f)
+        if (iceAxeCooldown > 0f) iceAxeCooldown = (iceAxeCooldown - dt).coerceAtLeast(0f)
+        if (iceAxeParryWindow > 0f) iceAxeParryWindow = (iceAxeParryWindow - dt).coerceAtLeast(0f)
+        if (iceAxeFlashAlpha > 0f) iceAxeFlashAlpha = (iceAxeFlashAlpha - dt * 2.2f).coerceAtLeast(0f)
 
         // 4. Survival Systems: Oxygen (O2), Body Temp, Flashlight Battery, Stealth Hiding, Fear
         val nearLitFire = WorldData.campfires.any { spot ->
@@ -1303,26 +1812,152 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (oxygen < 28f && lowO2VoiceCooldown <= 0f) {
             lowO2VoiceCooldown = 30f
-            voiceGuide.speak("Oxygen is running low. Pause to catch your breath or use an Oxygen Canister.", force = false)
+            val lang = st.settings.language
+            showToast(if (lang == AppLanguage.NEPALI) "अक्सिजन कम हुँदैछ — एकछिन रोकिनुहोस्" else "Low Oxygen — rest or use O₂ canister")
         }
 
-        if (nearLitFire) {
+        if (warmTeaBuffSec > 0f) warmTeaBuffSec = (warmTeaBuffSec - dt).coerceAtLeast(0f)
+        if (teaBrewCooldown > 0f) teaBrewCooldown = (teaBrewCooldown - dt).coerceAtLeast(0f)
+        val insideTent = tentPitched && WorldData.dist2D(playerX, playerZ, tentX, tentZ) <= 2.35f &&
+            kotlin.math.abs(playerY - tentY) < 1.8f
+
+        if (insideTent) {
+            // Emergency Blizzard Tent shields completely from whiteout chill and rapidly restores warmth & stamina!
+            bodyTemp = (bodyTemp + dt * 1.65f).coerceAtMost(37.2f)
+            stamina = (stamina + dt * 18f).coerceAtMost(100f)
+        } else if (nearLitFire) {
             bodyTemp = (bodyTemp + dt * 0.65f).coerceAtMost(37.2f)
         } else {
-            val coldDrain = when (area) {
+            val baseColdDrain = when (area) {
                 AreaId.SNOWSTORM_ZONE, AreaId.COLLAPSED_ENTRANCE -> 0.085f
                 AreaId.ICE_TUNNEL, AreaId.UNDERGROUND_LAKE -> 0.055f
                 else -> 0.032f
             }
-            bodyTemp = (bodyTemp - dt * coldDrain).coerceAtLeast(32.0f)
+            val blizzardMult = if (area.isOutdoor) (1f + currentWhiteoutIntensity * 0.85f) else 1f
+            val teaShieldMult = if (warmTeaBuffSec > 0f) 0.45f else 1.0f
+            bodyTemp = (bodyTemp - dt * baseColdDrain * blizzardMult * teaShieldMult * st.settings.difficulty.coldDrainMult)
+                .coerceAtLeast(32.0f)
         }
         // Hypothermia damages health slowly below 33.6°C
-        if (bodyTemp < 33.6f) {
-            health = (health - dt * 1.8f).coerceAtLeast(0f)
+        if (bodyTemp < 33.6f && !insideTent) {
+            health = (health - dt * 1.8f * st.settings.difficulty.hazardDamageMult).coerceAtLeast(0f)
         }
-        if (bodyTemp < 34.2f && lowTempVoiceCooldown <= 0f) {
+        if (bodyTemp < 34.2f && !insideTent && lowTempVoiceCooldown <= 0f) {
             lowTempVoiceCooldown = 34f
-            voiceGuide.speak("Warning, hypothermia risk. Find a campfire or use rations to warm up.", force = false)
+            val lang = st.settings.language
+            showToast(if (lang == AppLanguage.NEPALI) "चिसो बढ्दैछ — टेन्ट गाड्नुहोस् वा आगोतिर जानुहोस्" else "Hypothermia risk — pitch Tent, sip Tea, or find Fire")
+        }
+
+        // Environmental Hazard 1: Himalayan Ridge Avalanches (Snowstorm Zone & Mountain Pass)
+        if (area == AreaId.SNOWSTORM_ZONE || (area == AreaId.HIMALAYAN_TRAIL && playerZ < -6f)) {
+            if (avalancheActiveSec > 0f) {
+                avalancheActiveSec = (avalancheActiveSec - dt).coerceAtLeast(0f)
+                val progress = 1f - (avalancheActiveSec / avalancheTotalActiveSec).coerceIn(0f, 1f)
+                if (!avalancheHitApplied && progress > 0.42f) {
+                    avalancheHitApplied = true
+                    val lang = st.settings.language
+                    if (insideTent) {
+                        showToast(
+                            if (lang == AppLanguage.NEPALI) "आकस्मिक टेन्टले हिमपहिरोबाट बचायो!"
+                            else "Emergency Tent shielded you from the avalanche!"
+                        )
+                    } else {
+                        val braceMult = if (crouchToggled) 0.50f else 1.0f
+                        val avDmg = 20f * st.settings.difficulty.hazardDamageMult * braceMult
+                        health = (health - avDmg).coerceAtLeast(6f)
+                        bodyTemp = (bodyTemp - 1.1f * braceMult).coerceAtLeast(32.2f)
+                        damageFlash = 0.85f
+                        audioEngine.triggerImpact()
+                        vibrateHazard(320L)
+                        showToast(
+                            if (lang == AppLanguage.NEPALI) "हिमपहिरोले ठक्कर दियो! (-${avDmg.toInt()} HP)"
+                            else "Struck by avalanche snow wave! (-${avDmg.toInt()} HP)"
+                        )
+                    }
+                }
+            } else if (avalancheWarningSec > 0f) {
+                avalancheWarningSec = (avalancheWarningSec - dt).coerceAtLeast(0f)
+                if (avalancheWarningSec <= 0f) {
+                    avalancheActiveSec = avalancheTotalActiveSec
+                    avalancheHitApplied = false
+                    audioEngine.triggerAvalancheRumble()
+                    vibrateHazard(260L)
+                }
+            } else {
+                avalancheCooldownSec -= dt * (1f + currentWhiteoutIntensity * 0.75f)
+                if (avalancheCooldownSec <= 0f) {
+                    avalancheWarningSec = 5.8f
+                    avalancheCooldownSec = when (st.settings.difficulty) {
+                        Difficulty.STORY -> 58f
+                        Difficulty.NORMAL -> 42f
+                        Difficulty.NIGHTMARE -> 30f
+                    }
+                    audioEngine.triggerAvalancheRumble()
+                    vibrateHazard(140L)
+                    val lang = st.settings.language
+                    showToast(LocalizedText.avalancheWarnBanner(6, lang))
+                }
+            }
+        } else {
+            avalancheWarningSec = 0f
+            avalancheActiveSec = 0f
+        }
+
+        // Environmental Hazard 2: Cracking Thin Ice across the Frozen Underground Lake
+        if (thinIceCrackCooldown > 0f) thinIceCrackCooldown -= dt
+        val onThinLakeIce = area == AreaId.UNDERGROUND_LAKE && playerZ in -170f..-136f && kotlin.math.abs(playerX) < 9.2f
+        if (onThinLakeIce) {
+            if (crouchToggled) {
+                thinIceStress = (thinIceStress - dt * 0.44f).coerceAtLeast(0f)
+            } else {
+                val loadRate = when {
+                    wantSprint && moveLen > 0.1f -> 0.54f
+                    moveLen > 0.1f -> 0.28f
+                    else -> 0.08f
+                } * st.settings.difficulty.hazardDamageMult
+                val prevStress = thinIceStress
+                thinIceStress = (thinIceStress + dt * loadRate).coerceAtMost(1.0f)
+                if (thinIceCrackCooldown <= 0f &&
+                    ((prevStress < 0.35f && thinIceStress >= 0.35f) ||
+                        (prevStress < 0.68f && thinIceStress >= 0.68f) ||
+                        (prevStress < 0.90f && thinIceStress >= 0.90f))
+                ) {
+                    thinIceCrackCooldown = 1.15f
+                    audioEngine.triggerIceCrack()
+                    vibrateHazard(130L)
+                    // Sharp ice fracture echoes through the cave and draws the Yeti's attention!
+                    yetiAI.notifySound(SoundStimulus(playerX, playerZ, 24f, priority = 1), st.settings.difficulty)
+                }
+                if (thinIceStress >= 0.995f) {
+                    thinIceStress = 0.22f
+                    val plungeDmg = 18f * st.settings.difficulty.hazardDamageMult
+                    health = (health - plungeDmg).coerceAtLeast(5f)
+                    bodyTemp = (bodyTemp - 1.8f).coerceAtLeast(32.0f)
+                    damageFlash = 0.90f
+                    audioEngine.triggerIceCrack()
+                    audioEngine.triggerImpact()
+                    vibrateHazard(320L)
+                    val lang = st.settings.language
+                    showToast(
+                        if (lang == AppLanguage.NEPALI) "बरफ फुट्यो! चिसो पानीको झट्का (-${plungeDmg.toInt()} HP) — निहुरिएर हिँड्नुहोस्!"
+                        else "Ice fractured! Freezing shock (-${plungeDmg.toInt()} HP) — Crouch on thin ice!"
+                    )
+                }
+            }
+        } else {
+            thinIceStress = (thinIceStress - dt * 0.55f).coerceAtLeast(0f)
+        }
+
+        // Guided First-Minute Interactive Trail Tutorial Auto-Progression
+        if (!tutorialDismissed && tutorialStep != TrailTutorialStep.COMPLETED) {
+            val trailDistFromStart = WorldData.dist2D(playerX, playerZ, 0f, 10f)
+            tutorialStep = when (tutorialStep) {
+                TrailTutorialStep.MOVE_LOOK -> if (trailDistFromStart >= 4.5f) TrailTutorialStep.CAMERA_LIGHT else TrailTutorialStep.MOVE_LOOK
+                TrailTutorialStep.CAMERA_LIGHT -> if (tutorialCameraOrLightUsed || trailDistFromStart >= 15f) TrailTutorialStep.RADAR_TENT else TrailTutorialStep.CAMERA_LIGHT
+                TrailTutorialStep.RADAR_TENT -> if (tutorialRadarOrTentUsed || trailDistFromStart >= 28f) TrailTutorialStep.AXE_SHELTER else TrailTutorialStep.RADAR_TENT
+                TrailTutorialStep.AXE_SHELTER -> if (st.hasIceAxe || !area.isOutdoor || trailDistFromStart >= 52f) TrailTutorialStep.COMPLETED else TrailTutorialStep.AXE_SHELTER
+                TrailTutorialStep.COMPLETED -> TrailTutorialStep.COMPLETED
+            }
         }
 
         // Flashlight battery drain & realistic low-battery / Yeti-proximity flicker
@@ -1330,7 +1965,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             battery = (battery - dt * 0.52f).coerceAtLeast(0f)
             if (battery < 15f && lowBatVoiceCooldown <= 0f) {
                 lowBatVoiceCooldown = 35f
-                voiceGuide.speak("Flashlight battery is below fifteen percent. Recharge with a spare battery soon.", force = false)
+                val lang = st.settings.language
+                showToast(if (lang == AppLanguage.NEPALI) "टर्च ब्याट्री १५% भन्दा कम!" else "Flashlight battery below 15%")
             }
             if (battery <= 0f) {
                 flashOn = false
@@ -1340,10 +1976,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (flashlightFlickerTimer > 0f) flashlightFlickerTimer -= dt
 
-        val isHiding = crouchToggled && WorldData.isInHidingSpot(playerX, playerZ)
+        val isHiding = (crouchToggled && WorldData.isInHidingSpot(playerX, playerZ)) || insideTent
         val hasGuardianTablet = st.inventory.any { it.type == ItemType.GUARDIAN_TABLET }
 
-        // 5. Yeti AI Tick
+        // 5. Yeti AI Tick (now tracks fresh footprints & stalks through dark mountain caves!)
         yetiAI.update(
             dt = dt,
             playerX = playerX,
@@ -1354,7 +1990,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             playerFlashlightOn = flashOn,
             playerNearFire = nearLitFire,
             hasGuardianTablet = hasGuardianTablet,
-            difficulty = st.settings.difficulty
+            difficulty = st.settings.difficulty,
+            playerFootprints = snowFootprints
         )
 
         if (yetiAI.justRoared) {
@@ -1363,26 +2000,77 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             flashlightFlickerTimer = 1.6f
             if (yetiVoiceCooldown <= 0f) {
                 yetiVoiceCooldown = 20f
-                voiceGuide.speak("The Yeti spotted you! Run or turn off your light and hide!", force = false)
+                val lang = st.settings.language
+                showSubtitle(
+                    if (lang == AppLanguage.NEPALI) "येतीले देख्यो! टर्च बन्द गर्नुहोस् र छिटो लुक्नुहोस्!"
+                    else "The Yeti spotted you! Cut your light and take cover!",
+                    3.8f
+                )
             }
         }
         if (yetiAI.justGrowled) audioEngine.triggerGrowl()
         if (yetiAI.justStepped) audioEngine.triggerYetiStep()
         if (yetiAI.dealDamageAmount > 0f) {
-            health = (health - yetiAI.dealDamageAmount).coerceAtLeast(0f)
-            damageFlash = 0.85f
-            audioEngine.triggerImpact()
-            vibrateHazard(280L)
+            if (iceAxeParryWindow > 0f && (st.hasIceAxe || st.inventory.any { it.type == ItemType.ICE_AXE })) {
+                // Perfect Ice Axe Deflect negates sudden Yeti ambush swipe!
+                yetiAI.parryWithIceAxe(playerX, playerZ)
+                iceAxeParryWindow = 0f
+                iceAxeFlashAlpha = 0.90f
+                audioEngine.triggerIceAxeStrike(hitSolid = true)
+                vibrateHazard(220L)
+                val lang = st.settings.language
+                showToast(if (lang == AppLanguage.NEPALI) "आइस बन्चरोले आक्रमण रोकियो!" else "PERFECT ICE AXE DEFLECT!")
+            } else {
+                health = (health - yetiAI.dealDamageAmount).coerceAtLeast(0f)
+                damageFlash = 0.85f
+                audioEngine.triggerImpact()
+                vibrateHazard(280L)
+            }
         }
 
         val yetiDist = if (yetiAI.visible) WorldData.dist2D(playerX, playerZ, yetiAI.x, yetiAI.z) else 999f
 
+        // Active Emergency Flare timer, warm glow & magnesium flash decay
+        if (flareTimer > 0f) {
+            flareTimer = (flareTimer - dt).coerceAtLeast(0f)
+            if (WorldData.dist2D(playerX, playerZ, flareX, flareZ) <= 5.5f) {
+                bodyTemp = (bodyTemp + dt * 0.35f).coerceAtMost(37.2f)
+            }
+        }
+        if (flareFlashAlpha > 0f) {
+            flareFlashAlpha = (flareFlashAlpha - dt * 1.9f).coerceAtLeast(0f)
+        }
+        val flareActive = flareTimer > 0f
+        val flareIntensity = if (flareActive) {
+            val fadeOut = (flareTimer / 1.4f).coerceIn(0f, 1f)
+            (0.84f + 0.16f * sin(simElapsed * 29f)) * fadeOut
+        } else 0f
+
+        // Dynamic Chase Camera Intensity & Directional Ambush Warning Telemetry
+        val yetiRelAngleDeg = computeRelativeAngleDeg(yetiAI.x, yetiAI.z)
+        val isYetiChasing = yetiAI.state == YetiState.CHASING || yetiAI.state == YetiState.ATTACKING
+        val chaseIntensity = when {
+            isYetiChasing -> 1.0f
+            yetiAI.visible && yetiAI.state == YetiState.STALKING && yetiDist < 22f -> 0.42f
+            yetiAI.visible && yetiAI.state != YetiState.STUNNED && yetiDist < 13f -> 0.25f
+            else -> 0f
+        }
+        val ambushWarningLevel = if (
+            yetiAI.visible &&
+            yetiAI.state != YetiState.SLEEPING &&
+            yetiAI.state != YetiState.STUNNED &&
+            yetiDist < 30f
+        ) {
+            val prox = (1f - yetiDist / 30f).coerceIn(0f, 1f)
+            (prox * if (isYetiChasing) 1.0f else 0.72f).coerceIn(0f, 1f)
+        } else 0f
+
         // Fear System
         var fearTarget = 0f
-        if (!area.isOutdoor && !flashOn && !nearLitFire) fearTarget += 28f
-        if (yetiDist < 26f) fearTarget += ((1f - yetiDist / 26f) * 58f)
-        if (yetiAI.state == YetiState.CHASING || yetiAI.state == YetiState.ATTACKING) fearTarget = 100f
-        if (nearLitFire) fearTarget = (fearTarget - 35f).coerceAtLeast(0f)
+        if (!area.isOutdoor && !flashOn && !nearLitFire && !flareActive) fearTarget += 28f
+        if (yetiDist < 26f && yetiAI.state != YetiState.STUNNED) fearTarget += ((1f - yetiDist / 26f) * 58f)
+        if (isYetiChasing) fearTarget = 100f
+        if (nearLitFire || flareActive) fearTarget = (fearTarget - 35f).coerceAtLeast(0f)
         fear += (fearTarget - fear) * (dt * 1.6f).coerceAtMost(1f)
 
         // Check Death -> Ending B: Lost in the Himalayas
@@ -1421,6 +2109,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             if (flicker > 0.35f) flashIntensity *= 0.25f
         }
         val eyeHeight = if (crouchToggled) 1.05f else 1.68f
+        val activeAvIntensity = when {
+            avalancheActiveSec > 0f -> (sin((avalancheActiveSec / avalancheTotalActiveSec) * PI.toFloat())).coerceIn(0.25f, 1f)
+            avalancheWarningSec > 0f -> 0.16f
+            else -> 0f
+        }
+        val avProg = if (avalancheActiveSec > 0f) (1f - avalancheActiveSec / avalancheTotalActiveSec).coerceIn(0f, 1f) else 0f
+        val extraShake = maxOf(
+            if (yetiAI.justRoared) 0.85f else 0f,
+            if (avalancheActiveSec > 0f) 0.72f else if (avalancheWarningSec > 0f) 0.22f else 0f
+        )
         renderStateRef.set(
             RenderFrameState(
                 playerX = playerX,
@@ -1439,23 +2137,48 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 flashlightIntensity = flashIntensity,
                 hasFlashlight = st.hasFlashlight,
                 fearLevel = fear,
+                chaseIntensity = chaseIntensity,
+                flareActive = flareActive,
+                flareX = flareX,
+                flareY = flareY,
+                flareZ = flareZ,
+                flareIntensity = flareIntensity,
                 litCampfires = st.litCampfires,
                 collectedInteractables = st.collectedInteractables,
                 caveGateUnlocked = st.caveGateUnlocked,
                 rescueSignalSent = st.rescueSignalSent,
-                collapseShake = if (yetiAI.justRoared) 0.85f else 0f,
+                collapseShake = extraShake,
                 waypointX = activeWaypoint.x,
                 waypointY = activeWaypoint.y,
                 waypointZ = activeWaypoint.z,
                 showWaypoint = true,
+                snowFootprints = if (snowFootprints.isEmpty()) emptyList() else snowFootprints.toList(),
+                whiteoutIntensity = currentWhiteoutIntensity,
+                hasIceAxe = st.hasIceAxe || st.inventory.any { it.type == ItemType.ICE_AXE },
+                iceAxeSwingProgress = (iceAxeSwingTimer / 0.42f).coerceIn(0f, 1f),
+                tentPitched = tentPitched,
+                tentX = tentX,
+                tentY = tentY,
+                tentZ = tentZ,
+                tentYawRad = tentYawRad,
+                avalancheIntensity = activeAvIntensity,
+                avalancheProgress = avProg,
+                thinIceStress = thinIceStress,
                 yetiPose = yetiAI.poseSnapshot(),
                 settings = st.settings
             )
         )
 
-        // 8. Push Spatial Stereo Audio Parameters
+        // 8. Push Spatial Stereo Audio Parameters (including Cave Reverb, Hypothermia Breathing & Whiteout Gale)
         val yetiAngle = atan2(yetiAI.x - playerX, -(yetiAI.z - playerZ)) - yawRad
         val yetiPan = sin(yetiAngle).coerceIn(-1f, 1f)
+        val hypothermiaLevel = ((35.6f - bodyTemp) / 2.8f).coerceIn(0f, 1f)
+        val ambientColdNorm = if (area.isOutdoor) {
+            (0.45f + currentWhiteoutIntensity * 0.45f + hypothermiaLevel * 0.20f).coerceIn(0f, 1f)
+        } else {
+            (0.35f + hypothermiaLevel * 0.35f).coerceIn(0f, 1f)
+        }
+        val playerSpeedRatio = moveLen * (if (wantSprint) 1.35f else if (crouchToggled) 0.45f else 0.85f)
         audioEngine.updateParams(
             AudioParams(
                 active = true,
@@ -1468,7 +2191,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 yetiDistance = yetiDist,
                 yetiPan = yetiPan,
                 isChasing = yetiAI.state == YetiState.CHASING || yetiAI.state == YetiState.ATTACKING,
-                isNearFire = nearLitFire
+                isNearFire = nearLitFire,
+                caveReverbMix = caveReverbForArea(area, playerY),
+                caveChamberScale = caveChamberScaleForArea(area, playerY),
+                ambientColdNorm = ambientColdNorm,
+                hypothermiaLevel = hypothermiaLevel,
+                playerSpeedRatio = playerSpeedRatio,
+                whiteoutIntensity = if (area.isOutdoor) currentWhiteoutIntensity else 0f
             )
         )
 
@@ -1503,10 +2232,120 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     yetiDistance = yetiDist,
                     yetiX = yetiAI.x,
                     yetiZ = yetiAI.z,
+                    yetiRelativeAngleDeg = yetiRelAngleDeg,
+                    ambushWarningLevel = ambushWarningLevel,
+                    flareActiveRemainingSec = flareTimer,
+                    flareFlashAlpha = flareFlashAlpha,
+                    weatherPhase = currentWeatherPhase,
+                    blizzardEtaSec = currentBlizzardEtaSec,
+                    whiteoutIntensity = currentWhiteoutIntensity,
+                    stormBearingDeg = currentStormBearingDeg,
+                    windSpeedKmh = currentWindSpeedKmh,
+                    hasIceAxe = cur.hasIceAxe || cur.inventory.any { it.type == ItemType.ICE_AXE },
+                    iceAxeCooldownSec = iceAxeCooldown,
+                    iceAxeSwingFlashAlpha = iceAxeFlashAlpha,
+                    avalancheWarningSec = avalancheWarningSec,
+                    avalancheActiveIntensity = activeAvIntensity,
+                    thinIceStress = thinIceStress,
+                    yetiTrackingFootprints = yetiAI.isTrackingFootprints,
+                    tentPitched = tentPitched,
+                    insideTent = insideTent,
+                    warmTeaBuffSec = warmTeaBuffSec,
+                    canBrewTea = nearLitFire && ((cur.inventory.firstOrNull { it.type == ItemType.WARM_TEA }?.quantity ?: 0) < 3),
+                    tutorialStep = tutorialStep,
+                    tutorialDismissed = tutorialDismissed,
                     nearbyPrompt = promptText,
                     nearbyInteractableId = bestObj?.id,
                     damageFlashAlpha = damageFlash,
                     playTimeSeconds = playTimeSeconds
+                )
+            }
+        }
+    }
+
+    private fun recordSnowFootprint(px: Float, py: Float, pz: Float, yaw: Float, depth: Float) {
+        val sideSign = if (nextFootRight) 1f else -1f
+        nextFootRight = !nextFootRight
+        // Offset laterally so left and right boots form a realistic double-track snow trail
+        val lateralX = cos(yaw) * 0.17f * sideSign
+        val lateralZ = sin(yaw) * 0.17f * sideSign
+        if (snowFootprints.size >= 72) {
+            snowFootprints.removeAt(0)
+        }
+        snowFootprints.add(
+            SnowFootprint(
+                x = px + lateralX,
+                y = py,
+                z = pz + lateralZ,
+                yawRad = yaw,
+                isRightFoot = sideSign > 0f,
+                depth = depth,
+                snowFill = 0f
+            )
+        )
+    }
+
+    private fun updateWeatherCycle(dt: Float, area: AreaId, lang: AppLanguage) {
+        // 86-second dynamic Himalayan pressure cycle:
+        // 0..16s CLEAR | 16..34s APPROACHING | 34..46s WARNING (12s advance alert!) | 46..72s WHITEOUT | 72..86s SUBSIDING
+        val cycleLen = 86f
+        weatherCycleSec = (weatherCycleSec + dt) % cycleLen
+
+        val targetWhiteout: Float
+        when {
+            weatherCycleSec < 16f -> {
+                currentWeatherPhase = BlizzardPhase.CLEAR
+                currentBlizzardEtaSec = (46f - weatherCycleSec).roundToInt().coerceAtLeast(1)
+                targetWhiteout = 0.04f
+                currentWindSpeedKmh = (24 + (weatherCycleSec * 0.9f)).roundToInt()
+            }
+            weatherCycleSec < 34f -> {
+                currentWeatherPhase = BlizzardPhase.APPROACHING
+                currentBlizzardEtaSec = (46f - weatherCycleSec).roundToInt().coerceAtLeast(1)
+                val t = (weatherCycleSec - 16f) / 18f
+                targetWhiteout = 0.08f + t * 0.28f
+                currentWindSpeedKmh = (38 + t * 30f).roundToInt()
+            }
+            weatherCycleSec < 46f -> {
+                currentWeatherPhase = BlizzardPhase.WARNING
+                currentBlizzardEtaSec = (46f - weatherCycleSec).roundToInt().coerceAtLeast(1)
+                val t = (weatherCycleSec - 34f) / 12f
+                targetWhiteout = 0.36f + t * 0.32f
+                currentWindSpeedKmh = (68 + t * 28f).roundToInt()
+            }
+            weatherCycleSec < 72f -> {
+                currentWeatherPhase = BlizzardPhase.WHITEOUT
+                currentBlizzardEtaSec = (72f - weatherCycleSec).roundToInt().coerceAtLeast(1)
+                val pulse = 0.88f + 0.12f * sin(simElapsed * 1.4f)
+                targetWhiteout = pulse.coerceIn(0.75f, 1.0f)
+                currentWindSpeedKmh = (96 + 20f * abs(sin(simElapsed * 0.9f))).roundToInt()
+            }
+            else -> {
+                currentWeatherPhase = BlizzardPhase.SUBSIDING
+                currentBlizzardEtaSec = (86f - weatherCycleSec).roundToInt().coerceAtLeast(1)
+                val t = (weatherCycleSec - 72f) / 14f
+                targetWhiteout = (0.72f * (1f - t)).coerceAtLeast(0.04f)
+                currentWindSpeedKmh = (82 - t * 54f).roundToInt()
+            }
+        }
+
+        // Smooth envelope transition + gently drifting storm bearing on the radar
+        currentWhiteoutIntensity += (targetWhiteout - currentWhiteoutIntensity) * (dt * 1.8f).coerceAtMost(1f)
+        currentStormBearingDeg = -35f + sin(simElapsed * 0.09f) * 28f
+
+        // Advance warning notification when entering WARNING or WHITEOUT phase
+        if (currentWeatherPhase != lastAnnouncedWeatherPhase) {
+            lastAnnouncedWeatherPhase = currentWeatherPhase
+            if (currentWeatherPhase == BlizzardPhase.WARNING && area.isOutdoor) {
+                showToast(
+                    if (lang == AppLanguage.NEPALI) "चेतावनी: १२ सेकेन्डमा भीषण ह्वाइटआउट हिमआँधी आउँदैछ!"
+                    else "RADAR ALERT: Himalayan Whiteout Blizzard hitting in 12s!"
+                )
+            } else if (currentWeatherPhase == BlizzardPhase.WHITEOUT && area.isOutdoor) {
+                vibrateHazard(150L)
+                showToast(
+                    if (lang == AppLanguage.NEPALI) "ह्वाइटआउट हिमआँधी सुरु! गुफा वा आगोतिर छिटो जानुहोस्!"
+                    else "WHITEOUT BLIZZARD ACTIVE — snow burying tracks! Seek shelter!"
                 )
             }
         }
@@ -1577,10 +2416,55 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     inventory = keepItems
                 )
             }
-            showCinematicBanner("MISSION 3: THE DARKNESS", "You survived the fall. Recover your dropped flashlight & backpack ahead.", 5.0f)
-            showSubtitle("My ribs... radio's dead. I can see the faint glow of my dropped flashlight just ahead.", 5.5f)
-            voiceGuide.speak("You survived the collapse into the ice tunnel. Walk forward to pick up your glowing flashlight and dropped backpack.", force = true)
+            val lang = _uiState.value.settings.language
+            showCinematicBanner("MISSION 3: THE DARKNESS", LocalizedText.missionObjective(MissionId.M3_THE_DARKNESS, lang), 5.0f)
+            showSubtitle(LocalizedText.collapseRecoverySpeech(lang), 5.5f)
+            if (_uiState.value.settings.voiceGuideEnabled) {
+                voiceGuide.speak(LocalizedText.collapseRecoverySpeech(lang), language = lang, force = true)
+            }
             saveToSlot(0, silent = true)
+        }
+    }
+
+    private fun terrainForArea(area: AreaId, y: Float): FootstepTerrain {
+        return when (area) {
+            AreaId.HIMALAYAN_TRAIL,
+            AreaId.SNOWSTORM_ZONE,
+            AreaId.COLLAPSED_ENTRANCE -> FootstepTerrain.DEEP_SNOW
+            AreaId.ICE_TUNNEL,
+            AreaId.UNDERGROUND_LAKE -> FootstepTerrain.CRACKING_ICE
+            AreaId.HIDDEN_EXIT -> if (y > 4.0f) FootstepTerrain.DEEP_SNOW else FootstepTerrain.CAVERN_STONE
+            AreaId.ABANDONED_CAMP,
+            AreaId.ANCIENT_TEMPLE,
+            AreaId.YETI_TERRITORY -> FootstepTerrain.CAVERN_STONE
+        }
+    }
+
+    private fun caveReverbForArea(area: AreaId, y: Float): Float {
+        return when (area) {
+            AreaId.HIMALAYAN_TRAIL,
+            AreaId.SNOWSTORM_ZONE,
+            AreaId.COLLAPSED_ENTRANCE -> 0.0f
+            AreaId.HIDDEN_EXIT -> if (y > 4.0f) 0.06f else 0.62f
+            AreaId.ICE_TUNNEL -> 0.64f
+            AreaId.ABANDONED_CAMP -> 0.70f
+            AreaId.YETI_TERRITORY -> 0.78f
+            AreaId.UNDERGROUND_LAKE -> 0.86f
+            AreaId.ANCIENT_TEMPLE -> 0.90f
+        }
+    }
+
+    private fun caveChamberScaleForArea(area: AreaId, y: Float): Float {
+        return when (area) {
+            AreaId.HIMALAYAN_TRAIL,
+            AreaId.SNOWSTORM_ZONE,
+            AreaId.COLLAPSED_ENTRANCE -> 0.0f
+            AreaId.ICE_TUNNEL -> 0.30f
+            AreaId.HIDDEN_EXIT -> if (y > 4.0f) 0.15f else 0.44f
+            AreaId.ABANDONED_CAMP -> 0.58f
+            AreaId.YETI_TERRITORY -> 0.80f
+            AreaId.UNDERGROUND_LAKE -> 0.92f
+            AreaId.ANCIENT_TEMPLE -> 0.96f
         }
     }
 

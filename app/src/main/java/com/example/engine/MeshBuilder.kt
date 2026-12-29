@@ -529,7 +529,21 @@ object WorldGeometryBuilder {
             }
         }
 
+        // Sheer Climbable Glacial Ice Wall Markers (Ice Axe handholds & glowing fractured ice veins)
+        addClimbableIceWall(m, -10.2f, 0f, -140.2f)
+        addClimbableIceWall(m, 14.5f, 0f, -214.5f)
+
         return m.toFloatArray()
+    }
+
+    private fun addClimbableIceWall(m: MeshBuilder, x: Float, y: Float, z: Float) {
+        // Steep shimmering glacial sheet with climbable ice-axe piton ribs
+        m.addBox(x - 1.5f, y, z - 0.45f, x + 1.5f, y + 5.6f, z + 0.45f, 0.42f, 0.76f, 0.95f, MAT_ICE)
+        for (h in 1..4) {
+            val hy = y + h * 1.15f
+            val side = if (h % 2 == 0) -0.45f else 0.45f
+            m.addCenteredBox(x + side, hy, z + 0.50f, 0.65f, 0.14f, 0.16f, 0.68f, 0.94f, 1.0f, MAT_EMISSIVE)
+        }
     }
 
     private fun addCampfireStones(m: MeshBuilder, spot: CampfireSpot) {
@@ -733,6 +747,116 @@ object WorldGeometryBuilder {
         m.addCenteredBox(0f, -0.34f, 0f, 0.20f, 0.68f, 0.20f, 0.18f, 0.22f, 0.28f, MAT_ORGANIC)
         // Heavy Himalayan snow boot
         m.addCenteredBox(0f, -0.72f, -0.06f, 0.22f, 0.16f, 0.34f, 0.24f, 0.18f, 0.14f, MAT_ROCK)
+        return m.toFloatArray()
+    }
+
+    // Realistic Sculpted Snow Deformation Footprint: deep shadowed boot cavity + raised displaced snow rim
+    fun buildSnowFootprintMesh(): FloatArray {
+        val m = MeshBuilder(1100)
+        // Deep compressed glacial-shadow boot sole & heel cavity (facing -Z forward)
+        m.addBox(-0.11f, 0.008f, -0.22f, 0.11f, 0.022f, 0.04f, 0.30f, 0.43f, 0.60f, MAT_ICE)
+        m.addBox(-0.095f, 0.008f, 0.05f, 0.095f, 0.022f, 0.20f, 0.26f, 0.38f, 0.55f, MAT_ICE)
+        // Tread grooves inside compressed sole for tactile depth
+        m.addBox(-0.09f, 0.020f, -0.15f, 0.09f, 0.030f, -0.12f, 0.20f, 0.30f, 0.45f, MAT_ROCK)
+        m.addBox(-0.09f, 0.020f, -0.06f, 0.09f, 0.030f, -0.03f, 0.20f, 0.30f, 0.45f, MAT_ROCK)
+        // Raised displaced snow rims pushed outward around the boot cavity
+        m.addBox(-0.17f, 0.006f, -0.25f, -0.11f, 0.072f, 0.22f, 0.88f, 0.93f, 0.98f, MAT_SNOW)
+        m.addBox(0.11f, 0.006f, -0.25f, 0.17f, 0.072f, 0.22f, 0.88f, 0.93f, 0.98f, MAT_SNOW)
+        m.addBox(-0.15f, 0.006f, -0.29f, 0.15f, 0.076f, -0.22f, 0.90f, 0.95f, 1.0f, MAT_SNOW)
+        m.addBox(-0.14f, 0.006f, 0.20f, 0.14f, 0.066f, 0.26f, 0.84f, 0.90f, 0.97f, MAT_SNOW)
+        return m.toFloatArray()
+    }
+
+    // Forged Alpine Mountaineering Ice Axe (used for 3D world pickup, 3rd-person held & 1st-person parry swing!)
+    fun buildIceAxeMesh(): FloatArray {
+        val m = MeshBuilder(960)
+        // Textured rubber grip handle (origin = climber's hand grip)
+        m.addCenteredBox(0f, 0.02f, 0f, 0.048f, 0.22f, 0.048f, 0.14f, 0.16f, 0.20f, MAT_ORGANIC)
+        // High-visibility anodized alpine orange-steel shaft extending upward + bottom spike
+        m.addCenteredBox(0f, 0.34f, 0f, 0.040f, 0.46f, 0.046f, 0.90f, 0.42f, 0.14f, MAT_ROCK)
+        m.addCone(0f, -0.10f, 0f, 0.028f, 0.12f, 4, 0.72f, 0.78f, 0.86f, MAT_ICE, inverted = true)
+        // Forged steel axe head collar
+        m.addCenteredBox(0f, 0.58f, 0f, 0.068f, 0.085f, 0.10f, 0.52f, 0.58f, 0.66f, MAT_ROCK)
+        // Forward curved serrated steel pick blade (-Z) with glacial glint tip
+        m.addCenteredBox(0f, 0.57f, -0.13f, 0.026f, 0.055f, 0.22f, 0.76f, 0.84f, 0.92f, MAT_ICE)
+        m.addCenteredBox(0f, 0.54f, -0.25f, 0.020f, 0.038f, 0.09f, 0.68f, 0.94f, 1.0f, MAT_EMISSIVE)
+        // Rear adze scoop (+Z)
+        m.addCenteredBox(0f, 0.58f, 0.10f, 0.085f, 0.034f, 0.13f, 0.62f, 0.68f, 0.76f, MAT_ROCK)
+        return m.toFloatArray()
+    }
+
+    // Emergency Alpine Bivouac Shelter Tent (high-visibility orange-red thermal shell + glowing interior lantern)
+    fun buildBivouacTentMesh(): FloatArray {
+        val m = MeshBuilder(1600)
+        // Insulated waterproof groundsheet mat
+        m.addBox(-1.25f, 0.02f, -1.50f, 1.25f, 0.09f, 1.50f, 0.14f, 0.18f, 0.24f, MAT_ROCK)
+        // Left sloped A-frame thermal canvas wall
+        m.addQuad(
+            -1.25f, 0.08f, -1.50f,
+            -1.25f, 0.08f, 1.50f,
+            0.0f, 1.62f, 1.45f,
+            0.0f, 1.62f, -1.45f,
+            0.94f, 0.42f, 0.12f, MAT_ORGANIC
+        )
+        // Right sloped A-frame thermal canvas wall
+        m.addQuad(
+            0.0f, 1.62f, -1.45f,
+            0.0f, 1.62f, 1.45f,
+            1.25f, 0.08f, 1.50f,
+            1.25f, 0.08f, -1.50f,
+            0.88f, 0.36f, 0.10f, MAT_ORGANIC
+        )
+        // Back closed triangular wind-shield wall (-Z)
+        m.addTriangle(
+            -1.25f, 0.08f, -1.50f,
+            1.25f, 0.08f, -1.50f,
+            0.0f, 1.62f, -1.45f,
+            0.78f, 0.30f, 0.10f, MAT_ORGANIC
+        )
+        // Front vestibule entry flaps (open doorway on +Z so player can walk inside!)
+        m.addTriangle(
+            -1.25f, 0.08f, 1.50f,
+            -0.55f, 0.08f, 1.50f,
+            0.0f, 1.62f, 1.45f,
+            0.92f, 0.46f, 0.16f, MAT_ORGANIC
+        )
+        m.addTriangle(
+            0.55f, 0.08f, 1.50f,
+            1.25f, 0.08f, 1.50f,
+            0.0f, 1.62f, 1.45f,
+            0.92f, 0.46f, 0.16f, MAT_ORGANIC
+        )
+        // Reflective glacial-cyan storm ridge pole & corner snow stakes
+        m.addBox(-0.06f, 1.58f, -1.48f, 0.06f, 1.68f, 1.48f, 0.60f, 0.94f, 1.0f, MAT_EMISSIVE)
+        m.addBox(-1.32f, 0.0f, -1.52f, -1.20f, 0.24f, -1.40f, 0.72f, 0.78f, 0.86f, MAT_ROCK)
+        m.addBox(1.20f, 0.0f, -1.52f, 1.32f, 0.24f, -1.40f, 0.72f, 0.78f, 0.86f, MAT_ROCK)
+        m.addBox(-1.32f, 0.0f, 1.40f, -1.20f, 0.24f, 1.52f, 0.72f, 0.78f, 0.86f, MAT_ROCK)
+        m.addBox(1.20f, 0.0f, 1.40f, 1.32f, 0.24f, 1.52f, 0.72f, 0.78f, 0.86f, MAT_ROCK)
+        // Warm glowing thermal lantern hanging from top ridge pole
+        m.addCenteredBox(0f, 1.32f, -0.15f, 0.20f, 0.24f, 0.20f, 1.0f, 0.78f, 0.34f, MAT_EMISSIVE)
+        // Thermal sleeping pad & tea flask inside
+        m.addBox(-0.55f, 0.09f, -1.15f, 0.55f, 0.16f, 0.55f, 0.22f, 0.38f, 0.56f, MAT_ORGANIC)
+        return m.toFloatArray()
+    }
+
+    // Tumbling Avalanche Snow-and-Glacial-Ice Block
+    fun buildAvalancheBoulderMesh(): FloatArray {
+        val m = MeshBuilder(640)
+        m.addCenteredBox(0f, 0f, 0f, 1.65f, 1.15f, 1.55f, 0.88f, 0.94f, 1.0f, MAT_SNOW)
+        m.addCenteredBox(0.45f, 0.35f, -0.25f, 1.05f, 0.82f, 1.05f, 0.76f, 0.88f, 0.98f, MAT_ICE)
+        m.addCenteredBox(-0.48f, -0.22f, 0.32f, 0.95f, 0.72f, 0.95f, 0.82f, 0.90f, 0.97f, MAT_SNOW)
+        return m.toFloatArray()
+    }
+
+    // Branching Thin-Ice Fracture Lines on the Frozen Underground Lake
+    fun buildThinIceCrackMesh(): FloatArray {
+        val m = MeshBuilder(720)
+        // Radiating cyan-white glacial stress fissures flat on the lake ice surface
+        m.addBox(-1.45f, 0.02f, -0.04f, 1.45f, 0.055f, 0.04f, 0.62f, 0.95f, 1.0f, MAT_EMISSIVE)
+        m.addBox(-0.04f, 0.02f, -1.45f, 0.04f, 0.055f, 1.45f, 0.62f, 0.95f, 1.0f, MAT_EMISSIVE)
+        m.addBox(-0.98f, 0.02f, -0.98f, 0.98f, 0.050f, -0.90f, 0.44f, 0.86f, 1.0f, MAT_ICE)
+        m.addBox(-0.98f, 0.02f, 0.90f, 0.98f, 0.050f, 0.98f, 0.44f, 0.86f, 1.0f, MAT_ICE)
+        m.addBox(-0.45f, 0.022f, -0.45f, 0.45f, 0.062f, 0.45f, 0.14f, 0.28f, 0.44f, MAT_ICE)
         return m.toFloatArray()
     }
 }

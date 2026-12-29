@@ -66,7 +66,12 @@ class YetiAI {
         private set
     var dealDamageAmount: Float = 0f
         private set
+    var isTrackingFootprints: Boolean = false
+        private set
     private var stepAccum = 0f
+    private var trackTargetX = 0f
+    private var trackTargetZ = -120f
+    private var trackRefreshCooldown = 0f
 
     fun reset() {
         x = 0f
@@ -88,6 +93,8 @@ class YetiAI {
         inScriptedSighting = false
         inEarlyTrailSighting = false
         scriptedEncounterTimer = 0f
+        isTrackingFootprints = false
+        trackRefreshCooldown = 0f
         clearFrameEvents()
     }
 
@@ -155,8 +162,55 @@ class YetiAI {
         justRoared = true
     }
 
+    fun stunByFlare(flareX: Float, flareZ: Float): Boolean {
+        if (!visible || state == YetiState.SLEEPING || inEarlyTrailSighting) return false
+        val dist = WorldData.dist2D(x, z, flareX, flareZ)
+        if (dist <= 24f) {
+            inScriptedSighting = false
+            state = YetiState.STUNNED
+            stateTimer = 6.0f
+            attackSwipe = 0f
+            roarAmount = 1.0f
+            justRoared = true
+            headYawOffset = 0f
+            return true
+        } else if (dist <= 32f && (state == YetiState.CHASING || state == YetiState.STALKING)) {
+            state = YetiState.RETREATING
+            stateTimer = 4.0f
+            justGrowled = true
+        }
+        return false
+    }
+
+    fun parryWithIceAxe(playerX: Float, playerZ: Float): Boolean {
+        if (!visible || state == YetiState.SLEEPING || inEarlyTrailSighting) return false
+        val dist = WorldData.dist2D(x, z, playerX, playerZ)
+        if (dist <= 5.8f) {
+            inScriptedSighting = false
+            // Shove the ambushing Yeti back & stagger it so the climber can escape!
+            val awayX = x - playerX
+            val awayZ = z - playerZ
+            val len = sqrt(awayX * awayX + awayZ * awayZ).coerceAtLeast(0.01f)
+            val pushX = (x + (awayX / len) * 3.4f).coerceIn(-16f, 16f)
+            val pushZ = (z + (awayZ / len) * 3.4f).coerceIn(-248f, -98f)
+            val resolved = WorldData.resolveMovement(x, 0f, z, pushX, pushZ, gateUnlocked = false, cliffClimbed = false)
+            x = resolved.x
+            z = resolved.z
+            state = YetiState.STUNNED
+            stateTimer = 3.8f
+            attackSwipe = 0f
+            dealDamageAmount = 0f
+            attackCooldown = 2.6f
+            roarAmount = 1.0f
+            justRoared = true
+            headYawOffset = 0f
+            return true
+        }
+        return false
+    }
+
     fun notifySound(stimulus: SoundStimulus, difficulty: Difficulty) {
-        if (state == YetiState.SLEEPING || inScriptedSighting || inEarlyTrailSighting) return
+        if (state == YetiState.SLEEPING || state == YetiState.STUNNED || inScriptedSighting || inEarlyTrailSighting) return
         val dist = WorldData.dist2D(x, z, stimulus.x, stimulus.z)
         val effectiveRadius = stimulus.loudnessRadius * difficulty.detectionMult
         if (dist <= effectiveRadius) {
@@ -194,16 +248,21 @@ class YetiAI {
         playerFlashlightOn: Boolean,
         playerNearFire: Boolean,
         hasGuardianTablet: Boolean,
-        difficulty: Difficulty
+        difficulty: Difficulty,
+        playerFootprints: List<SnowFootprint> = emptyList()
     ) {
         clearFrameEvents()
         breathCycle += dt * (if (state == YetiState.CHASING) 3.4f else 1.4f)
         if (attackCooldown > 0f) attackCooldown -= dt
         if (roarCooldown > 0f) roarCooldown -= dt
+        if (trackRefreshCooldown > 0f) trackRefreshCooldown -= dt
         if (roarAmount > 0f) roarAmount = (roarAmount - dt * 0.85f).coerceAtLeast(0f)
         if (attackSwipe > 0f) attackSwipe = (attackSwipe - dt * 2.4f).coerceAtLeast(0f)
 
-        if (state == YetiState.SLEEPING) return
+        if (state == YetiState.SLEEPING) {
+            isTrackingFootprints = false
+            return
+        }
 
         // Handle Early Outdoor Trail Yeti Sighting (stalks dramatically across snowy pass & vanishes into cave mouth)
         if (inEarlyTrailSighting) {
@@ -266,14 +325,58 @@ class YetiAI {
         }
 
         // If player holds the Ancient Guardian Tablet AND turns off flashlight and crouches calmly, Yeti respects the relic and retreats!
-        if (hasGuardianTablet && !playerFlashlightOn && playerCrouching && distToPlayer < 16f && state != YetiState.RETREATING) {
+        if (hasGuardianTablet && !playerFlashlightOn && playerCrouching && distToPlayer < 16f &&
+            state != YetiState.RETREATING && state != YetiState.STUNNED
+        ) {
             state = YetiState.RETREATING
             stateTimer = 7.0f
             justGrowled = true
         }
 
+        // Scan for fresh underground player footprints so the Yeti can sniff and stalk your trail through dark caves!
+        val canPickUpTracks = playerUnderground &&
+            state != YetiState.CHASING &&
+            state != YetiState.ATTACKING &&
+            state != YetiState.STUNNED &&
+            state != YetiState.RETREATING &&
+            playerFootprints.isNotEmpty()
+
+        if (canPickUpTracks && trackRefreshCooldown <= 0f) {
+            val sniffRadius = 15.5f * difficulty.detectionMult
+            var matchedIndex = -1
+            for (idx in playerFootprints.indices.reversed()) {
+                val fp = playerFootprints[idx]
+                if (fp.y >= 3.5f || fp.z > -56f || fp.snowFill > 0.78f) continue
+                val d = WorldData.dist2D(x, z, fp.x, fp.z)
+                if (d <= sniffRadius) {
+                    matchedIndex = idx
+                    break
+                }
+            }
+            if (matchedIndex >= 0) {
+                // Follow 2–3 prints ahead along the fresh trail toward the climber
+                val leadIdx = (matchedIndex + 3).coerceAtMost(playerFootprints.lastIndex)
+                val leadFp = playerFootprints[leadIdx]
+                if (leadFp.y < 3.5f && leadFp.z < -56f) {
+                    trackTargetX = leadFp.x
+                    trackTargetZ = leadFp.z
+                    if (!isTrackingFootprints && (state == YetiState.PATROLLING || state == YetiState.IDLE || state == YetiState.RETURNING || state == YetiState.SEARCHING)) {
+                        isTrackingFootprints = true
+                        state = YetiState.STALKING
+                        stateTimer = 8.5f
+                        justGrowled = true
+                    } else if (state == YetiState.STALKING) {
+                        isTrackingFootprints = true
+                        stateTimer = maxOf(stateTimer, 6.5f)
+                    }
+                    trackRefreshCooldown = 0.75f
+                }
+            }
+        }
+
         when (state) {
             YetiState.IDLE -> {
+                isTrackingFootprints = false
                 stateTimer -= dt
                 sniffAmount = 0.65f
                 headYawOffset = sin(breathCycle * 1.1f) * 0.55f
@@ -285,14 +388,15 @@ class YetiAI {
             }
 
             YetiState.PATROLLING -> {
-                sniffAmount = 0.1f
+                isTrackingFootprints = false
+                sniffAmount = 0.15f
                 headYawOffset = sin(walkCycle * 0.5f) * 0.2f
                 if (canSeePlayer) {
                     if (distToPlayer > 14f && !playerFlashlightOn) {
                         lastKnownPlayerX = playerX
                         lastKnownPlayerZ = playerZ
                         state = YetiState.STALKING
-                        stateTimer = 5.0f
+                        stateTimer = 5.5f
                     } else {
                         enterChase(playerX, playerZ)
                     }
@@ -336,19 +440,34 @@ class YetiAI {
                 if (canSeePlayer) {
                     enterChase(playerX, playerZ)
                 } else if (stateTimer <= 0f) {
+                    isTrackingFootprints = false
                     state = YetiState.RETURNING
                 }
             }
 
             YetiState.STALKING -> {
-                sniffAmount = 0.3f
+                sniffAmount = if (isTrackingFootprints) 0.92f else 0.42f
+                headYawOffset = sin(breathCycle * 1.5f) * (if (isTrackingFootprints) 0.55f else 0.25f)
                 stateTimer -= dt
-                lastKnownPlayerX = playerX
-                lastKnownPlayerZ = playerZ
-                moveToward(playerX, playerZ, 2.6f * difficulty.speedMult, dt)
-                if (distToPlayer < 12f || playerFlashlightOn) {
+                // When following footprints in dark caves, track the trail target until closing within ambush range!
+                val goalX = if (isTrackingFootprints && distToPlayer > 9.5f) trackTargetX else playerX
+                val goalZ = if (isTrackingFootprints && distToPlayer > 9.5f) trackTargetZ else playerZ
+                lastKnownPlayerX = goalX
+                lastKnownPlayerZ = goalZ
+                val stalkSpeed = (if (isTrackingFootprints) 2.85f else 2.60f) * difficulty.speedMult
+                val reachedPrint = moveToward(goalX, goalZ, stalkSpeed, dt)
+                if (canSeePlayer && (distToPlayer < 12.5f || playerFlashlightOn)) {
                     enterChase(playerX, playerZ)
+                } else if (distToPlayer < 7.0f && !playerHiding) {
+                    enterChase(playerX, playerZ)
+                } else if (reachedPrint && isTrackingFootprints && distToPlayer > 12f) {
+                    // Pause to sniff for next print if trail ended or was snow-buried
+                    investigateX = goalX
+                    investigateZ = goalZ
+                    state = YetiState.SEARCHING
+                    stateTimer = 5.5f
                 } else if (!canSeePlayer && stateTimer <= 0f) {
+                    isTrackingFootprints = false
                     investigateX = lastKnownPlayerX
                     investigateZ = lastKnownPlayerZ
                     state = YetiState.SEARCHING
@@ -409,6 +528,7 @@ class YetiAI {
             }
 
             YetiState.RETREATING -> {
+                isTrackingFootprints = false
                 stateTimer -= dt
                 val awayX = (x - playerX)
                 val awayZ = (z - playerZ)
@@ -422,12 +542,24 @@ class YetiAI {
             }
 
             YetiState.RETURNING -> {
+                isTrackingFootprints = false
                 val wp = WorldData.yetiPatrolWaypoints[waypointIndex]
                 val arrived = moveToward(wp.x, wp.z, 2.5f, dt)
                 if (canSeePlayer) {
                     enterChase(playerX, playerZ)
                 } else if (arrived) {
                     state = YetiState.PATROLLING
+                }
+            }
+
+            YetiState.STUNNED -> {
+                isTrackingFootprints = false
+                stateTimer -= dt
+                sniffAmount = 0f
+                headYawOffset = sin(breathCycle * 6.5f) * 0.72f
+                if (stateTimer <= 0f) {
+                    state = YetiState.RETREATING
+                    stateTimer = 4.5f
                 }
             }
 

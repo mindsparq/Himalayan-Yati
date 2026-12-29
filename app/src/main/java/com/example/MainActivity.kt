@@ -58,6 +58,11 @@ private fun YetiAppRoot(
 ) {
     val uiState by gameViewModel.uiState.collectAsStateWithLifecycle()
     val aiUiState by aiViewModel.uiState.collectAsStateWithLifecycle()
+    val voiceState by gameViewModel.voicePlaybackState.collectAsStateWithLifecycle()
+
+    androidx.compose.runtime.LaunchedEffect(uiState.settings.language) {
+        aiViewModel.syncLanguage(uiState.settings.language)
+    }
 
     // System Back button handling across overlays & gameplay
     BackHandler(enabled = uiState.overlay != ActiveOverlay.NONE || uiState.screen != AppScreen.MAIN_MENU) {
@@ -75,6 +80,7 @@ private fun YetiAppRoot(
                     uiState = uiState,
                     onNewGame = { gameViewModel.startNewGame() },
                     onContinue = { gameViewModel.continueLatestGame() },
+                    onSelectDifficulty = { gameViewModel.setDifficulty(it) },
                     onToggleMenuMusic = { gameViewModel.toggleMenuMusic() },
                     onToggleLanguage = { gameViewModel.toggleLanguage() },
                     onOpenOverlay = { gameViewModel.openOverlay(it) },
@@ -107,6 +113,7 @@ private fun YetiAppRoot(
 
             ActiveOverlay.PAUSE -> {
                 PauseMenuOverlay(
+                    lang = uiState.settings.language,
                     onResume = { gameViewModel.closeOverlay() },
                     onRestartCheckpoint = { gameViewModel.restartCheckpoint() },
                     onOpenSaveLoad = { gameViewModel.openOverlay(ActiveOverlay.SAVE_LOAD) },
@@ -119,6 +126,7 @@ private fun YetiAppRoot(
             ActiveOverlay.INVENTORY -> {
                 InventoryOverlay(
                     uiState = uiState,
+                    decodedHints = aiUiState.decodedWeaknessHints,
                     onUseItem = { gameViewModel.useInventoryItem(it) },
                     onCombineItems = { a, b -> gameViewModel.combineItems(a, b) },
                     onDropItem = { gameViewModel.dropInventoryItem(it) },
@@ -138,6 +146,12 @@ private fun YetiAppRoot(
                 uiState.activeNote?.let { note ->
                     NoteReaderOverlay(
                         note = note,
+                        lang = uiState.settings.language,
+                        decodedHint = aiUiState.decodedWeaknessHints[note.id],
+                        decodeState = aiUiState.journalDecodeState,
+                        onDecodeWeakness = { targetNote, targetLang, force ->
+                            aiViewModel.decodeJournalWeakness(targetNote, targetLang, force)
+                        },
                         onClose = { gameViewModel.closeOverlay() }
                     )
                 }
@@ -164,29 +178,47 @@ private fun YetiAppRoot(
                 ExpeditionAiOverlay(
                     aiUiState = aiUiState,
                     gameState = uiState,
+                    voiceState = voiceState,
+                    onToggleLanguage = { gameViewModel.toggleLanguage() },
                     onSelectChannel = { aiViewModel.selectChannel(it) },
                     onSendMessage = { msg ->
-                        aiViewModel.sendMessage(msg, gameViewModel.buildLiveAiTelemetry())
+                        aiViewModel.sendMessage(
+                            userText = msg,
+                            liveTelemetry = gameViewModel.buildLiveAiTelemetry(),
+                            language = uiState.settings.language
+                        )
                     },
-                    onClearChat = { aiViewModel.clearConversation() },
+                    onSpeakMessage = { msgId, text, msgLang ->
+                        gameViewModel.speakRadioMessage(msgId, text, msgLang)
+                    },
+                    onStopVoice = { gameViewModel.stopVoicePlayback() },
+                    onDismissVoiceError = { gameViewModel.voiceGuide.dismissError() },
+                    onClearChat = { aiViewModel.clearConversation(uiState.settings.language) },
                     onDismissError = { aiViewModel.dismissError() },
                     onClose = { gameViewModel.closeOverlay() }
                 )
             }
 
             ActiveOverlay.HOW_TO_PLAY -> {
-                HowToPlayOverlay(onClose = { gameViewModel.closeOverlay() })
+                HowToPlayOverlay(
+                    lang = uiState.settings.language,
+                    onClose = { gameViewModel.closeOverlay() }
+                )
             }
 
             ActiveOverlay.ENDINGS_ARCHIVE -> {
                 EndingsArchiveOverlay(
                     unlockedEndings = uiState.unlockedEndings,
+                    lang = uiState.settings.language,
                     onClose = { gameViewModel.closeOverlay() }
                 )
             }
 
             ActiveOverlay.CREDITS -> {
-                CreditsOverlay(onClose = { gameViewModel.closeOverlay() })
+                CreditsOverlay(
+                    lang = uiState.settings.language,
+                    onClose = { gameViewModel.closeOverlay() }
+                )
             }
         }
     }

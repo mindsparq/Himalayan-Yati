@@ -189,6 +189,46 @@ object WorldData {
             date = "Circa 1140 CE",
             areaId = AreaId.ANCIENT_TEMPLE,
             body = "To the trespasser who descends beneath the white peaks: The Metoh-Kangmi is neither demon nor beast, but the last sworn warden of the geothermal heart beneath Mount Khumbu. It drives away loud intruders whose flares and explosives would shatter the ice vault. Carry this tablet in peace to the northern ridge, and the Guardian shall judge your mercy."
+        ),
+        LoreNote(
+            id = "journal_ice_1",
+            title = "Ice Cave Journal I — Retinal Burn & Magnesium",
+            author = "Dr. Henrik Lindholm (Glaciologist)",
+            date = "Dec 02, 1998",
+            areaId = AreaId.ICE_TUNNEL,
+            body = "Sub-glacial tunnel log: Its pupils are dilated for pitch-black ice vaults. When Pemba struck a red magnesium Emergency Flare two paces away, the giant recoiled violently, shielding its eyes for nearly six full seconds before retreating into the mist. Open campfire flames also push it back if you hold ground beside the embers.",
+            isIceCaveJournal = true,
+            caveRegionTag = "Sub-Glacial Ice Tunnel"
+        ),
+        LoreNote(
+            id = "journal_ice_2",
+            title = "Ice Cave Journal II — Acoustic Blindspot",
+            author = "Dr. Henrik Lindholm (Glaciologist)",
+            date = "Dec 04, 1998",
+            areaId = AreaId.ABANDONED_CAMP,
+            body = "The ice walls act like an acoustic amphitheater. Heavy sprinting boots echo thirty meters down the gallery and draw it straight to you. Yet that sensitivity is also a weakness: tossing a loose Cave Stone against a distant ice pillar creates a sharp clatter that tricks the beast into abandoning its patrol path.",
+            isIceCaveJournal = true,
+            caveRegionTag = "Abandoned Survey Cavern"
+        ),
+        LoreNote(
+            id = "journal_ice_3",
+            title = "Ice Cave Journal III — The Cold Beam Trap",
+            author = "Dr. Henrik Lindholm (Glaciologist)",
+            date = "Dec 06, 1998",
+            areaId = AreaId.UNDERGROUND_LAKE,
+            body = "By the frozen subterranean lake I proved its hunting sight relies on contrast. A lit LED flashlight beam nearly doubles the distance from which it spots a climber across the fog. Kill the beam, crouch behind rocky alcoves or boulders, and even four meters away it sniffs right past you without attacking.",
+            isIceCaveJournal = true,
+            caveRegionTag = "Underground Frozen Lake"
+        ),
+        LoreNote(
+            id = "journal_ice_4",
+            title = "Ice Cave Journal IV — The Warden's Truce",
+            author = "Dr. Henrik Lindholm (Glaciologist)",
+            date = "Dec 08, 1998",
+            areaId = AreaId.YETI_TERRITORY,
+            body = "Final entry etched on frost-bitten parchment: It is not mindless rage. Deep in the western hidden arch of the Ancient Temple lies the Guardian Tablet. When I held the relic with my flashlight extinguished and knelt motionless, the beast lowered its claws, growled softly, and turned back into the dark.",
+            isIceCaveJournal = true,
+            caveRegionTag = "Yeti Nest Ice Cavern"
         )
     )
 
@@ -199,13 +239,17 @@ object WorldData {
         WorldInteractable("item_o2_trail", InteractableKind.PICKUP_ITEM, "Pick up Oxygen Canister", 0.5f, 16f, -11f, itemType = ItemType.OXYGEN_CANISTER, areaId = AreaId.HIMALAYAN_TRAIL),
 
         // Area 2: Snowstorm Zone
+        WorldInteractable("item_ice_axe_ridge", InteractableKind.PICKUP_ITEM, "Take Mountaineering Ice Axe", -3.2f, 15.6f, -19.5f, itemType = ItemType.ICE_AXE, areaId = AreaId.SNOWSTORM_ZONE),
         WorldInteractable("item_matches_storm", InteractableKind.PICKUP_ITEM, "Pick up Stormproof Matches", -5.2f, 15.5f, -24f, itemType = ItemType.MATCHES, areaId = AreaId.SNOWSTORM_ZONE),
         WorldInteractable("item_ration_storm", InteractableKind.PICKUP_ITEM, "Pick up Alpine Ration Bar", 5.0f, 15.3f, -28f, itemType = ItemType.RATION_FOOD, areaId = AreaId.SNOWSTORM_ZONE),
+        WorldInteractable("item_flare_storm", InteractableKind.PICKUP_ITEM, "Pick up Emergency Signal Flare", -2.2f, 15.2f, -33f, itemType = ItemType.EMERGENCY_FLARE, areaId = AreaId.SNOWSTORM_ZONE),
 
         // Area 4: Ice Tunnel (Mission 3 & 4)
         WorldInteractable("item_damaged_flashlight", InteractableKind.PICKUP_ITEM, "Recover Damaged Flashlight", 2.4f, 0f, -63.5f, itemType = ItemType.FLASHLIGHT, areaId = AreaId.ICE_TUNNEL),
+        WorldInteractable("item_ice_axe_tunnel", InteractableKind.PICKUP_ITEM, "Take Mountaineering Ice Axe", -2.8f, 0f, -66.0f, itemType = ItemType.ICE_AXE, areaId = AreaId.ICE_TUNNEL),
         WorldInteractable("item_backpack_recovery", InteractableKind.PICKUP_ITEM, "Recover Expedition Backpack", -2.3f, 0f, -68f, itemType = ItemType.BACKPACK, areaId = AreaId.ICE_TUNNEL),
         WorldInteractable("item_stone_1", InteractableKind.PICKUP_ITEM, "Pick up Cave Stones (x2)", 3.5f, 0f, -75f, itemType = ItemType.DISTRACTION_STONE, itemQuantity = 2, areaId = AreaId.ICE_TUNNEL),
+        WorldInteractable("item_journal_ice_1", InteractableKind.READ_NOTE, "Collect Ice Cave Journal I", -3.4f, 0f, -71f, noteId = "journal_ice_1", areaId = AreaId.ICE_TUNNEL),
         WorldInteractable("examine_footprints_1", InteractableKind.EXAMINE_FOOTPRINTS, "Examine Enormous Yeti Footprints", 0f, 0f, -84f, radius = 3.2f, areaId = AreaId.ICE_TUNNEL),
 
         // Area 5: Abandoned Explorer Camp
@@ -216,11 +260,15 @@ object WorldData {
         WorldInteractable("item_radio_comp_a", InteractableKind.PICKUP_ITEM, "Take Transceiver Coil (Radio Part)", 9.5f, 0f, -119f, itemType = ItemType.RADIO_COMP_A, areaId = AreaId.ABANDONED_CAMP),
         WorldInteractable("item_batt_camp", InteractableKind.PICKUP_ITEM, "Open Supply Crate (2x Batteries)", -9.0f, 0f, -117f, itemType = ItemType.BATTERY, itemQuantity = 2, areaId = AreaId.ABANDONED_CAMP),
         WorldInteractable("item_med_camp", InteractableKind.PICKUP_ITEM, "Take Expedition Medkit", 4.5f, 0f, -125f, itemType = ItemType.MED_SUPPLIES, areaId = AreaId.ABANDONED_CAMP),
+        WorldInteractable("item_flare_camp", InteractableKind.PICKUP_ITEM, "Take Emergency Signal Flares (x2)", -5.2f, 0f, -121f, itemType = ItemType.EMERGENCY_FLARE, itemQuantity = 2, areaId = AreaId.ABANDONED_CAMP),
+        WorldInteractable("item_journal_ice_2", InteractableKind.READ_NOTE, "Collect Ice Cave Journal II", 11.2f, 0f, -123f, noteId = "journal_ice_2", areaId = AreaId.ABANDONED_CAMP),
 
         // Area 6: Underground Lake
+        WorldInteractable("ice_wall_lake_west", InteractableKind.CLIMB_ICE_WALL, "Scale Sheer Ice Wall (Ice Axe)", -10.2f, 0f, -141.5f, radius = 3.2f, areaId = AreaId.UNDERGROUND_LAKE),
         WorldInteractable("item_note_4", InteractableKind.READ_NOTE, "Read Lake Crossing Observation", -12.5f, 0f, -146f, noteId = "note_4", areaId = AreaId.UNDERGROUND_LAKE),
         WorldInteractable("item_batt_lake", InteractableKind.PICKUP_ITEM, "Pick up Lithium Battery", -12.2f, 0f, -159f, itemType = ItemType.BATTERY, areaId = AreaId.UNDERGROUND_LAKE),
         WorldInteractable("item_water_lake", InteractableKind.PICKUP_ITEM, "Take Insulated Water Bottle", 2.8f, 0f, -155f, itemType = ItemType.WATER_BOTTLE, areaId = AreaId.UNDERGROUND_LAKE),
+        WorldInteractable("item_journal_ice_3", InteractableKind.READ_NOTE, "Collect Ice Cave Journal III", -2.8f, 0f, -163f, noteId = "journal_ice_3", areaId = AreaId.UNDERGROUND_LAKE),
 
         // Area 7: Ancient Cave Temple + Secret Chamber
         WorldInteractable("campfire_temple", InteractableKind.CAMPFIRE, "Light Brazier Campfire", 0f, 0f, -178f, radius = 3.0f, areaId = AreaId.ANCIENT_TEMPLE),
@@ -230,14 +278,17 @@ object WorldData {
         WorldInteractable("secret_guardian_altar", InteractableKind.SECRET_ALTAR, "Take Ancient Guardian Tablet", -23.5f, 0f, -189f, radius = 3.0f, itemType = ItemType.GUARDIAN_TABLET, noteId = "note_6", areaId = AreaId.ANCIENT_TEMPLE),
 
         // Area 8: Yeti Territory
+        WorldInteractable("ice_wall_yeti_bypass", InteractableKind.CLIMB_ICE_WALL, "Climb Sheer Ice Wall (Ice Axe)", 12.2f, 0f, -214.5f, radius = 3.2f, areaId = AreaId.YETI_TERRITORY),
         WorldInteractable("item_radio_comp_b", InteractableKind.PICKUP_ITEM, "Salvage Satellite Antenna (Radio Part)", -11f, 0f, -233f, itemType = ItemType.RADIO_COMP_B, areaId = AreaId.YETI_TERRITORY),
         WorldInteractable("item_med_yeti", InteractableKind.PICKUP_ITEM, "Pick up Expedition Medkit", 11.5f, 0f, -231f, itemType = ItemType.MED_SUPPLIES, areaId = AreaId.YETI_TERRITORY),
         WorldInteractable("item_stone_yeti", InteractableKind.PICKUP_ITEM, "Pick up Cave Stones (x3)", 5.5f, 0f, -218f, itemType = ItemType.DISTRACTION_STONE, itemQuantity = 3, areaId = AreaId.YETI_TERRITORY),
         WorldInteractable("item_batt_yeti", InteractableKind.PICKUP_ITEM, "Pick up Lithium Battery", -5.5f, 0f, -244f, itemType = ItemType.BATTERY, areaId = AreaId.YETI_TERRITORY),
+        WorldInteractable("item_flare_yeti", InteractableKind.PICKUP_ITEM, "Pick up Emergency Signal Flares (x2)", 7.2f, 0f, -226f, itemType = ItemType.EMERGENCY_FLARE, itemQuantity = 2, areaId = AreaId.YETI_TERRITORY),
+        WorldInteractable("item_journal_ice_4", InteractableKind.READ_NOTE, "Collect Ice Cave Journal IV", -6.2f, 0f, -228f, noteId = "journal_ice_4", areaId = AreaId.YETI_TERRITORY),
 
         // Area 9: Hidden Mountain Exit
         WorldInteractable("exit_cave_gate", InteractableKind.CAVE_GATE, "Unlock Ancient Cave Gate", 0f, 0f, -249.5f, radius = 3.2f, areaId = AreaId.YETI_TERRITORY),
-        WorldInteractable("exit_ice_cliff", InteractableKind.CLIMB_CLIFF, "Climb Ice Cliff (Climbing Rope)", 0f, 0f, -261.5f, radius = 3.4f, areaId = AreaId.HIDDEN_EXIT),
+        WorldInteractable("exit_ice_cliff", InteractableKind.CLIMB_CLIFF, "Climb Sheer Ice Cliff (Ice Axe / Rope)", 0f, 0f, -261.5f, radius = 3.4f, areaId = AreaId.HIDDEN_EXIT),
         WorldInteractable("exit_radio_tower", InteractableKind.RADIO_TOWER, "Transmit Rescue Beacon (Restored Radio)", 0f, 7.1f, -274f, radius = 3.4f, areaId = AreaId.HIDDEN_EXIT),
         WorldInteractable("exit_rescue_point", InteractableKind.RESCUE_EXTRACTION, "Reach Rescue Overlook & Ignite Flare", 0f, 8.0f, -288.5f, radius = 4.2f, areaId = AreaId.HIDDEN_EXIT)
     )

@@ -106,14 +106,48 @@ enum class YetiState(val label: String, val threatLevel: Float) {
     STALKING("Stalking You", 0.78f),
     CHASING("HUNTING", 1.0f),
     ATTACKING("ATTACKING", 1.0f),
+    STUNNED("Staggered", 0.10f),
     RETREATING("Retreating", 0.25f),
     RETURNING("Returning to Lair", 0.2f)
 }
 
-enum class Difficulty(val label: String, val detectionMult: Float, val speedMult: Float, val damageMult: Float) {
-    STORY("Story", 0.72f, 0.80f, 0.65f),
-    NORMAL("Survival", 1.0f, 1.0f, 1.0f),
-    NIGHTMARE("Nightmare", 1.35f, 1.18f, 1.45f)
+enum class BlizzardPhase(val label: String) {
+    CLEAR("Clear Ridge"),
+    APPROACHING("Storm Front"),
+    WARNING("Whiteout Imminent"),
+    WHITEOUT("Whiteout Blizzard"),
+    SUBSIDING("Storm Clearing")
+}
+
+data class SnowFootprint(
+    val x: Float,
+    val y: Float,
+    val z: Float,
+    val yawRad: Float,
+    val isRightFoot: Boolean,
+    val depth: Float = 1.0f,
+    val snowFill: Float = 0f // 0f = deep fresh print, 1f = completely covered by snowfall
+)
+
+enum class Difficulty(
+    val label: String,
+    val detectionMult: Float,
+    val speedMult: Float,
+    val damageMult: Float,
+    val coldDrainMult: Float = 1.0f,
+    val hazardDamageMult: Float = 1.0f
+) {
+    STORY("Story", 0.72f, 0.80f, 0.65f, 0.65f, 0.60f),
+    NORMAL("Survival", 1.0f, 1.0f, 1.0f, 1.0f, 1.0f),
+    NIGHTMARE("Nightmare", 1.35f, 1.18f, 1.45f, 1.38f, 1.45f)
+}
+
+enum class TrailTutorialStep(val stepIndex: Int) {
+    MOVE_LOOK(1),
+    CAMERA_LIGHT(2),
+    RADAR_TENT(3),
+    AXE_SHELTER(4),
+    COMPLETED(5)
 }
 
 enum class GraphicsQuality(
@@ -122,10 +156,10 @@ enum class GraphicsQuality(
     val fogDistance: Float,
     val detailLevel: Int
 ) {
-    LOW("Low", 90, 46f, 0),
-    MEDIUM("Medium", 180, 62f, 1),
-    HIGH("High", 280, 78f, 2),
-    ULTRA("Ultra", 400, 96f, 3)
+    LOW("Low", 140, 48f, 0),
+    MEDIUM("Medium", 280, 64f, 1),
+    HIGH("High", 440, 80f, 2),
+    ULTRA("Ultra", 620, 96f, 3)
 }
 
 enum class EndingType(
@@ -184,7 +218,11 @@ enum class ItemType(
     CAVE_GATE_KEY("cave_gate_key", "Ancient Iron Key", "Weathered bronze-iron key taken from the Cave Temple altar. Unlocks the Hidden Exit gate.", false, false, "Key Item"),
     GUARDIAN_TABLET("guardian_tablet", "Ancient Guardian Tablet", "Carved stone relic from the Secret Chamber. Reveals the true origin of the Yeti.", false, false, "Secret"),
     DISTRACTION_STONE("stone", "Cave Stone", "Throw to create a sharp impact sound and lure the Yeti away from your path.", true, true, "Tactical"),
+    EMERGENCY_FLARE("emergency_flare", "Emergency Signal Flare", "Blinding crimson magnesium flare. Stuns and blinds a nearby Yeti for 6 seconds, casts intense red light, and warms you slightly.", true, true, "Tactical"),
     OXYGEN_CANISTER("oxygen_canister", "Alpine Oxygen Canister", "Pressurized Himalayan O₂ bottle. Restores +55% Oxygen and +20 Stamina.", true, true, "Survival"),
+    ICE_AXE("ice_axe", "Mountaineering Ice Axe", "Forged steel alpine pick. Climb sheer ice walls and swing to parry & stagger ambushing Yetis.", false, false, "Tool"),
+    BIVOUAC_TENT("bivouac_tent", "Emergency Blizzard Tent", "Thermal alpine shelter tent. Pitch during whiteouts or avalanches to block freezing gales and rapidly restore warmth.", false, false, "Tool"),
+    WARM_TEA("warm_tea", "Warm Sherpa Tea", "Steaming spiced Himalayan tea brewed at campfires. Restores +2.6°C Warmth, +50 Stamina, +18 HP & halves cold drain for 25s.", true, true, "Survival"),
     EXPEDITION_MAP("map", "Topographic Survey Map", "Auto-sketches subterranean passages as you explore.", false, false, "Equipment");
 
     companion object {
@@ -203,7 +241,9 @@ data class LoreNote(
     val author: String,
     val date: String,
     val areaId: AreaId,
-    val body: String
+    val body: String,
+    val isIceCaveJournal: Boolean = false,
+    val caveRegionTag: String = ""
 )
 
 enum class InteractableKind {
@@ -214,6 +254,7 @@ enum class InteractableKind {
     EXAMINE_CARVINGS,
     CAVE_GATE,
     CLIMB_CLIFF,
+    CLIMB_ICE_WALL,
     RADIO_TOWER,
     RESCUE_EXTRACTION,
     SUPPLY_CRATE,
@@ -302,11 +343,36 @@ data class GameUiState(
     val waypointLabel: String = "Cave Entrance Shelter",
     val waypointDistanceM: Int = 56,
     val waypointRelativeAngleDeg: Float = 0f, // 0 = straight ahead, -left, +right
-    // Yeti telemetry
+    // Yeti telemetry & ambush cues
     val yetiState: YetiState = YetiState.SLEEPING,
     val yetiDistance: Float = 999f,
     val yetiX: Float = 0f,
     val yetiZ: Float = -120f,
+    val yetiRelativeAngleDeg: Float = 0f,
+    val ambushWarningLevel: Float = 0f, // 0..1 proximity & stalking threat intensity
+    val flareActiveRemainingSec: Float = 0f,
+    // Weather Forecast Radar & Whiteout Blizzard telemetry
+    val weatherPhase: BlizzardPhase = BlizzardPhase.CLEAR,
+    val blizzardEtaSec: Int = 36,
+    val whiteoutIntensity: Float = 0f, // 0..1 active whiteout storm severity
+    val stormBearingDeg: Float = -35f,
+    val windSpeedKmh: Int = 28,
+    // Collectable Ice Axe tool state
+    val hasIceAxe: Boolean = false,
+    val iceAxeCooldownSec: Float = 0f,
+    val iceAxeSwingFlashAlpha: Float = 0f,
+    // Environmental Hazards (Avalanches & Cracking Lake Ice), Yeti Tracking, Tent & Sherpa Tea
+    val avalancheWarningSec: Float = 0f,
+    val avalancheActiveIntensity: Float = 0f, // 0..1 active snow-slide rush
+    val thinIceStress: Float = 0f, // 0..1 frozen lake ice fracture tension
+    val yetiTrackingFootprints: Boolean = false,
+    val tentPitched: Boolean = false,
+    val insideTent: Boolean = false,
+    val warmTeaBuffSec: Float = 0f,
+    val canBrewTea: Boolean = false,
+    // Guided First-Minute Interactive Trail Tutorial
+    val tutorialStep: TrailTutorialStep = TrailTutorialStep.MOVE_LOOK,
+    val tutorialDismissed: Boolean = false,
     // Interactions & feedback
     val nearbyPrompt: String? = null,
     val nearbyInteractableId: String? = null,
@@ -315,6 +381,7 @@ data class GameUiState(
     val cinematicBanner: CinematicBanner? = null,
     val isInCollapseCinematic: Boolean = false,
     val damageFlashAlpha: Float = 0f,
+    val flareFlashAlpha: Float = 0f,
     val blackoutAlpha: Float = 0f,
     // Inventory & lore
     val inventory: List<InventoryEntry> = emptyList(),
